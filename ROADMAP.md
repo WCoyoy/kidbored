@@ -1,0 +1,116 @@
+# Roadmap
+
+Captured 2026-12-20. Ideas, plus the design decisions and conflicts worked out
+alongside them — the conflicts are the part worth keeping, because each one is
+cheap to resolve now and expensive to retrofit.
+
+## Decided
+
+### Separate brush / content / mode
+
+The wishlist "flowers, emojis, circles, random shapes, alphanumeric, multiple
+choice" is three orthogonal axes in one bag:
+
+| Axis | Meaning | Examples |
+| --- | --- | --- |
+| **Brush** | What gets painted | blooms, circles, random shapes, emoji |
+| **Content** | What there is to learn | letters, numbers, colors, shapes |
+| **Mode** | The interaction | free play, find-the-target, spell-a-word, multiple choice |
+
+Treated as one list this becomes a combinatorial mess. Split, most of the
+wishlist is nearly free: `paint.js` already isolates stamping, so a brush is a
+module with a common signature, and modes already plug in via `mode.js`.
+
+**Emoji caveat:** the look depends on `globalCompositeOperation = 'lighter'`.
+Emoji are opaque, multicolor, font-dependent glyphs — under additive blending
+they wash out to mush, and they render differently on every platform. If we
+ship them they need their own non-additive layer and count as a separate visual
+register. Glowing vector shapes fit the existing aesthetic far better.
+
+**Options budget:** three choices on the start screen, the rest behind a "More
+options" disclosure. A parent configuring this has a kid climbing on them.
+
+### Bouquet mode, with slot snapping
+
+Assembling a recognizable object beats abstract accretion: it gives a visible
+goal state even to a toddler, gives the save-the-picture payoff something worth
+saving, and provides natural structure (N slots, one press each).
+
+**The conflict:** position currently comes from *which key* — that is the
+learnable cause-and-effect. A bouquet needs *composed* positions. You cannot
+have both naively.
+
+**Resolution:** the bouquet gets fixed slots, and a keypress fills the nearest
+unfilled slot to that key's x-position. Left keys still grow the left of the
+bouquet, so the mapping survives, but the result is arranged rather than
+scattered. Decide this before writing it.
+
+### Chord-aware pitch, then real songs
+
+Greensleeves and similar break the current no-wrong-notes guarantee. The
+pentatonic is safe today only because the backing is a simple loop in C that is
+consonant with every note the keyboard can produce. Real harmonic motion in a
+minor/Dorian mode will clash against a fixed C-pentatonic mapping.
+
+**Resolution:** keep key → **scale degree** fixed, resolve degree → **pitch**
+against the chord currently playing. Spatial honesty is preserved (left low,
+right high) and mashing stays correct over any progression. Roughly thirty
+lines across `scales.js` and `backing.js`, and it makes arbitrary songs safe.
+
+**Licensing:** the melodies are public domain; modern arrangements and
+recordings are not. Transcribe from a clearly PD source — do not lift a MIDI of
+unknown provenance.
+
+### Name entry → spell-your-name
+
+Higher priority than "someday": writing their own name is the *first* literacy
+milestone, ahead of general letter recognition. Combined with bouquet mode this
+is the strongest moment available — each letter adds a flower, finishing spells
+their name beneath it, parent saves the picture.
+
+**Hard constraint:** a child's name is personal information. It stays on the
+device. No server, no analytics, never transmitted. This is another reason to
+protect the zero-backend architecture — see the COPPA note in the README.
+
+### Vocal letters off by default
+
+Correct as an accessibility toggle, and also on quality grounds:
+`speechSynthesis` voices vary wildly by platform and are often unpleasant.
+
+**Consequence to handle:** speech is currently the main "you got it right"
+signal. With it off, the fill-and-advance animation becomes load-bearing rather
+than decorative, and has to be unmistakable.
+
+## Shipped
+
+- Custom session length on the start screen, with validation and a cap.
+- Clearer wording for the background-music option, which previously read
+  "Music builds as they play" and explained nothing.
+- Pause screen with Continue, Restart and Back to menu. Restart and Back to
+  menu are hold-gated, because a mashing toddler would otherwise instantly
+  destroy the drawing they just made. Continue stays a plain click, since that
+  is the desired outcome when a kid bashes the screen.
+
+## Known testing gap
+
+Nothing verifies that the engine actually produces **audible samples** — the
+tests confirm voices get allocated and nothing throws, not that sound comes out.
+`AudioParam.value` lags scheduled automation by a render quantum, and the audio
+thread is real-time while the headless runner compresses timers, so assertions
+on gain values either flake or pass tautologically.
+
+The fix is to let `AudioEngine` take an injected context, so tests can hand it
+an `OfflineAudioContext`, render a second of audio and assert on the samples.
+That would cover envelope shape, note frequency and the timer fade properly.
+Worth doing before the chord-aware pitch work, which is much harder to verify
+by ear alone.
+
+## Open questions
+
+- Multiple-choice mode: what does a wrong answer do, given the no-failure-state
+  rule? Probably "the other options gently fade" rather than any negative mark.
+- Does the bouquet persist across sessions, or is a fresh one the point?
+- Is there a reason to keep the free-form scatter brush once bouquet mode
+  exists, or does it become the toddler default and bouquet the preschool one?
+- Branch protection on `main` is still convention rather than an enforced
+  ruleset.
