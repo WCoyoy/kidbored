@@ -12,11 +12,20 @@ export class AudioEngine {
   voices = []
   noteToFreq = midiToFreq
 
-  constructor() {
-    this.ctx = new AudioContext({ latencyHint: 'interactive' })
+  /**
+   * @param {BaseAudioContext|null} ctx  Inject an OfflineAudioContext to render
+   *   and assert on real samples; omit for the live context.
+   * @param {{reverb?: number, master?: number}} options
+   *   reverb 0 skips the convolver entirely, which keeps offline renders fast
+   *   and lets pitch analysis see a clean signal.
+   */
+  constructor(ctx = null, { reverb = 0.28, master = 0.9 } = {}) {
+    this.ctx = ctx ?? new AudioContext({ latencyHint: 'interactive' })
+    this.offline = typeof this.ctx.startRendering === 'function'
+    this.level = master
 
     this.master = this.ctx.createGain()
-    this.master.gain.value = 0.9
+    this.master.gain.value = master
 
     // Catches the peaks when a toddler lays a forearm across the keyboard.
     const comp = this.ctx.createDynamicsCompressor()
@@ -26,23 +35,28 @@ export class AudioEngine {
     comp.attack.value = 0.004
     comp.release.value = 0.22
 
-    const reverb = this.ctx.createConvolver()
-    reverb.buffer = this.buildImpulse(2.1, 2.6)
-
     this.dry = this.ctx.createGain()
     this.dry.gain.value = 0.82
     this.wet = this.ctx.createGain()
-    this.wet.gain.value = 0.28
+    this.wet.gain.value = reverb
 
     this.dry.connect(comp)
-    this.wet.connect(reverb)
-    reverb.connect(comp)
+    if (reverb > 0) {
+      const convolver = this.ctx.createConvolver()
+      convolver.buffer = this.buildImpulse(2.1, 2.6)
+      this.wet.connect(convolver)
+      convolver.connect(comp)
+    }
     comp.connect(this.master)
     this.master.connect(this.ctx.destination)
   }
 
-  /** Must be called from a user gesture or the context stays suspended. */
+  /**
+   * Must be called from a user gesture or the context stays suspended.
+   * An OfflineAudioContext has no running state, so this is a no-op there.
+   */
   async resume() {
+    if (this.offline) return
     if (this.ctx.state !== 'running') await this.ctx.resume()
   }
 
@@ -148,7 +162,7 @@ export class AudioEngine {
    * screen after the timer already began winding down, otherwise the new
    * session starts silent.
    */
-  resetVolume(level = 0.9) {
+  resetVolume(level = this.level) {
     const t = this.ctx.currentTime
     this.master.gain.cancelScheduledValues(t)
     this.master.gain.setValueAtTime(level, t)

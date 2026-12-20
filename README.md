@@ -25,7 +25,7 @@ Then open <http://localhost:8000>. (It must be served over http, not opened as a
 ./tests/run.sh          # headless, exits non-zero on failure
 ```
 
-82 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
+165 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
 
 1. `tests/check-static.py` — a sub-second pass with no browser, verifying that
    every import resolves to a real export, that relative specifiers keep their
@@ -37,6 +37,22 @@ Then open <http://localhost:8000>. (It must be served over http, not opened as a
 Point it at another browser with `CHROME=/path/to/chrome ./tests/run.sh`, or
 add flags with `CHROME_FLAGS="--no-sandbox" ./tests/run.sh` for containers.
 CI (`.github/workflows/ci.yml`) runs exactly the same script on every push.
+
+### Why the runner works the way it does
+
+`tests/runner.py` serves the repo, launches Chrome, and waits for the page to
+**POST its results back**. That is more machinery than dumping the DOM, and the
+reason is specific: `--virtual-time-budget` starves `OfflineAudioContext`. The
+first `startRendering()` resolves and every later one hangs forever, so audio
+could not be tested at all. The suite therefore runs in real time.
+
+### Testing audio
+
+`AudioEngine` takes an optional context, so tests hand it an
+`OfflineAudioContext`, render, and measure actual samples — pitch via YIN
+(plain autocorrelation locked onto the bell's octave partial and would have let
+a transposed scale pass), loudness via RMS, brightness via zero-crossing rate
+for sounds like the spacebar thump, which glides and has no stable pitch.
 
 You can also just open <http://localhost:8000/tests/> in a browser to watch them
 run.
@@ -72,6 +88,11 @@ cancel it, so they can't pass just because the hold never started.
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
 | `src/shell/lock.js` | Fullscreen + keyboard lock + pointer lock, all feature-detected. |
+| `src/music/pitch.js` | Resolves a key's scale degree into the chord currently sounding. Key → degree never changes, so left stays low and right stays high; only degree → pitch moves. |
+| `src/music/playhead.js` | Engagement-gated position. The song advances while the child presses and holds when they stop, so the rhythm that makes a tune recognisable survives. |
+| `src/music/player.js` | Binds song + playhead + engine. The melody waits for them; the pad keeps breathing, because for a toddler silence reads as "I broke it". |
+| `src/music/song.js` | Song format and validator. |
+| `src/music/songs/` | Songs as data. |
 
 ## What the lock can and cannot do
 
@@ -88,6 +109,31 @@ escape hatch. The result is *toddler-resistant*, not toddler-proof.
 
 Pointer lock, not screen dimming, is what keeps the mouse from wandering onto a
 second monitor — it's more reliable and works in every browser.
+
+## Adding a song
+
+Songs are data. Drop a file in `src/music/songs/`:
+
+```js
+export const mySong = {
+  id: 'my-song', title: 'My Song', key: 'Am',
+  eighth: 0.28,          // seconds per eighth note
+  meter: 6,              // eighths per bar
+  scale: [0, 2, 4, 5, 7, 8, 9, 11],   // pitch classes the melody may use
+  sections: {
+    A: { pickup: 1, chords: ['Am', 'G'], melody: [[69, 1], [72, 2], /* ... */] },
+  },
+  form: ['A', 'A'],      // play order; the song's length is this one line
+}
+```
+
+`validateSong()` rejects bars that do not add up, unknown chords, notes off the
+piano or outside the declared scale, and a form naming a section that does not
+exist. Add the song to the validation test and a bad transcription fails CI
+instead of limping in front of a four-year-old.
+
+Chords available to `chords:` are in `src/music/chords.js`. Each one carries a
+pentatonic that mashed keys resolve into, chosen so no two of its notes clash.
 
 ## Truly locking it down (parent setup)
 

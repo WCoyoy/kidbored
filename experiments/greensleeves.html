@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Greensleeves audition</title>
+    <link rel="stylesheet" href="../src/styles.css" />
+    <style>
+      body { overflow: auto; display: grid; place-items: center; min-height: 100%; padding: 32px; }
+      .panel { width: min(640px, 100%); text-align: left; }
+      .row { display: flex; align-items: baseline; gap: 14px; margin: 20px 0 0;
+             padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px; background: #1b2230; }
+      .row b { font-size: 32px; font-weight: 800; color: var(--accent); min-width: 66px; }
+      .row span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+      .bar { height: 8px; margin: 14px 0 0; border-radius: 99px; background: #1b2230; overflow: hidden; }
+      .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .12s linear; }
+      .state { margin: 10px 0 0; font-size: 12px; color: #6b7689; }
+      .state.live { color: #49d17a; }
+      .listen { margin: 20px 0 0; padding: 16px 18px; border-left: 3px solid var(--accent);
+                background: #191f2b; border-radius: 0 10px 10px 0; }
+      .listen p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; color: #c6cfdd; }
+      .listen p:last-child { margin: 0; }
+    </style>
+  </head>
+  <body class="idle">
+    <div class="panel">
+      <h1 class="logo">greensleeves<span>.</span></h1>
+      <p class="tagline">
+        An audition, not part of the app. Mash the keyboard to play the song;
+        stop, and it waits for you.
+      </p>
+
+      <button id="go" class="go">Start</button>
+
+      <fieldset class="group" style="margin-top: 20px;">
+        <legend>How mashed keys are pitched</legend>
+        <div class="choices" id="mode-choices">
+          <button class="choice" data-mode="chord" aria-pressed="true">
+            <strong>Chord-aware</strong><span>Repitched into whatever chord is playing</span>
+          </button>
+          <button class="choice" data-mode="fixed" aria-pressed="false">
+            <strong>Fixed scale</strong><span>The old behaviour, for comparison</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="row"><b id="chord">—</b><span id="hint-text">Press Start, then mash.</span></div>
+      <div class="bar"><i id="progress"></i></div>
+      <p class="state" id="state">waiting</p>
+
+      <div class="listen">
+        <p><strong>The gate:</strong> the melody only advances while you are
+          pressing. Stop for a few seconds and it holds — but the chord keeps
+          breathing underneath, so it never goes silent.</p>
+        <p><strong>The pitch:</strong> let it reach the <b>E</b> chord and
+          switch to <em>Fixed scale</em>. Fourteen of the eighteen reachable
+          keys grind against that chord under the old behaviour.</p>
+      </div>
+    </div>
+
+    <script type="module">
+      import { AudioEngine } from '../src/audio/engine.js'
+      import { resolveKey } from '../src/input/keys.js'
+      import { midiForIndex, midiToFreq } from '../src/audio/scales.js'
+      import { SongPlayer } from '../src/music/player.js'
+      import { pitchInChord } from '../src/music/pitch.js'
+      import { greensleeves } from '../src/music/songs/greensleeves.js'
+
+      const $ = (s) => document.querySelector(s)
+      let engine = null
+      let player = null
+      let ticker = null
+      let mode = 'chord'
+
+      function frame() {
+        const now = engine.ctx.currentTime
+        player.update(now)
+        $('#chord').textContent = player.chordNow()
+        $('#progress').style.width = `${(player.progress * 100).toFixed(1)}%`
+        const live = player.head.isEngaged(now)
+        $('#state').textContent = player.finished
+          ? 'finished'
+          : live ? 'playing' : 'waiting for you'
+        $('#state').className = live ? 'state live' : 'state'
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (!player || e.metaKey || e.ctrlKey || e.altKey) return
+        const k = resolveKey(e)
+        if (!k) return
+        e.preventDefault()
+
+        const now = engine.ctx.currentTime
+        player.press(now)
+
+        const midi = mode === 'chord'
+          ? pitchInChord(k.noteIndex, player.chordNow())
+          : midiForIndex(k.noteIndex)
+        engine.playFreq(midiToFreq(midi), 0.85)
+      })
+
+      $('#mode-choices').addEventListener('click', (e) => {
+        const btn = e.target.closest('.choice')
+        if (!btn) return
+        document.querySelectorAll('#mode-choices .choice')
+          .forEach((b) => b.setAttribute('aria-pressed', 'false'))
+        btn.setAttribute('aria-pressed', 'true')
+        mode = btn.dataset.mode
+      })
+
+      $('#go').addEventListener('click', async () => {
+        if (engine) {
+          clearInterval(ticker)
+          engine.ctx.close()
+          engine = null
+          player = null
+          $('#go').textContent = 'Start'
+          $('#state').textContent = 'stopped'
+          return
+        }
+        engine = new AudioEngine()
+        await engine.resume()
+        player = new SongPlayer(engine, greensleeves)
+        player.reset(engine.ctx.currentTime)
+        player.onFinish = () => engine.fanfare(8, 7)
+        ticker = setInterval(frame, 25)
+        $('#go').textContent = 'Stop'
+        $('#hint-text').textContent = 'Mash. Stop, and the melody waits.'
+      })
+
+      window.addEventListener('error', (e) => { document.title = 'error: ' + e.message })
+      document.title = 'greensleeves-ok'
+    </script>
+  </body>
+</html>
