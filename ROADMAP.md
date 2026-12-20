@@ -45,7 +45,7 @@ unfilled slot to that key's x-position. Left keys still grow the left of the
 bouquet, so the mapping survives, but the result is arranged rather than
 scattered. Decide this before writing it.
 
-### Chord-aware pitch, then real songs
+### Chord-aware pitch, then real songs  — SHIPPED
 
 Greensleeves and similar break the current no-wrong-notes guarantee. The
 pentatonic is safe today only because the backing is a simple loop in C that is
@@ -91,19 +91,17 @@ than decorative, and has to be unmistakable.
   destroy the drawing they just made. Continue stays a plain click, since that
   is the desired outcome when a kid bashes the screen.
 
-## Known testing gap
+## Closed: the audio testing gap
 
-Nothing verifies that the engine actually produces **audible samples** — the
-tests confirm voices get allocated and nothing throws, not that sound comes out.
-`AudioParam.value` lags scheduled automation by a render quantum, and the audio
-thread is real-time while the headless runner compresses timers, so assertions
-on gain values either flake or pass tautologically.
+`AudioEngine` now takes an injected context, so tests render real audio and
+measure it. This turned out to be blocked by something unexpected: Chrome's
+`--virtual-time-budget` starves `OfflineAudioContext` — the first render
+resolves and every later one hangs forever. The runner was rebuilt to run in
+real time and have the page POST results back.
 
-The fix is to let `AudioEngine` take an injected context, so tests can hand it
-an `OfflineAudioContext`, render a second of audio and assert on the samples.
-That would cover envelope shape, note frequency and the timer fade properly.
-Worth doing before the chord-aware pitch work, which is much harder to verify
-by ear alone.
+Along the way the rendered-audio tests caught two bugs that no amount of
+reading would have: a pitch helper reporting octave partials, and an octave cap
+in `pitchInChord` that folded the keyboard back on itself at index 15.
 
 ## Open questions
 
@@ -114,3 +112,11 @@ by ear alone.
   exists, or does it become the toddler default and bouquet the preschool one?
 - Branch protection on `main` is still convention rather than an enforced
   ruleset.
+- Instrumentation now has two plausible drivers: song structure (verse adds
+  bass, refrain adds shaker) and press density. They compete for the same slot.
+- Melody and mashed keys are two musical voices and can muddy each other.
+  Ducking the mash voices slightly under melody notes is untried.
+- The timer's four-second fade can land mid-phrase. Ending on a bar line would
+  be tidier.
+- Nobody has heard the Greensleeves transcription. The tests prove it is
+  structurally sound and in key, not that it is the right tune.

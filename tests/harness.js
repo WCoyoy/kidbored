@@ -132,7 +132,12 @@ export async function runAll() {
   const summary = `KIDBORED-RESULT total=${total} passed=${passed} failed=${failed}`
   machine.unshift(summary)
 
-  document.querySelector('#machine').textContent = machine.join('\n')
+  const text = machine.join('\n')
+  document.querySelector('#machine').textContent = text
+
+  // Report back to the CLI runner. Harmless 404 when opened in a plain
+  // browser, which is why the rejection is swallowed.
+  fetch('/__results', { method: 'POST', body: text }).catch(() => {})
   const banner = document.querySelector('#summary')
   banner.textContent = failed === 0 ? `All ${total} tests passed` : `${failed} of ${total} failed`
   banner.className = failed === 0 ? 'ok' : 'bad'
