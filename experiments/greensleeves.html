@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Greensleeves audition</title>
+    <link rel="stylesheet" href="../src/styles.css" />
+    <style>
+      body { overflow: auto; display: grid; place-items: center; min-height: 100%; padding: 32px; }
+      .panel { width: min(640px, 100%); text-align: left; }
+      .chordbox {
+        display: flex; align-items: baseline; gap: 14px;
+        margin: 22px 0 0; padding: 18px 20px;
+        border: 1px solid var(--line); border-radius: 14px; background: #1b2230;
+      }
+      .chordbox b { font-size: 34px; font-weight: 800; color: var(--accent); min-width: 72px; }
+      .chordbox span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+      .listen { margin: 22px 0 0; padding: 16px 18px; border-left: 3px solid var(--accent); background: #191f2b; border-radius: 0 10px 10px 0; }
+      .listen p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; color: #c6cfdd; }
+      .listen p:last-child { margin: 0; }
+      .keys { margin: 18px 0 0; font-size: 12px; color: #6b7689; }
+      .viz { display: flex; flex-wrap: wrap; gap: 5px; margin: 16px 0 0; min-height: 26px; }
+      .viz i {
+        font-style: normal; font-size: 11px; padding: 3px 8px; border-radius: 6px;
+        background: #243044; color: #9fb3c9;
+      }
+      .viz i.clash { background: #4a2530; color: #ff9d9d; }
+    </style>
+  </head>
+  <body class="idle">
+    <div class="panel">
+      <h1 class="logo">greensleeves<span>.</span></h1>
+      <p class="tagline">
+        An audition, not part of the app. Melody and chords loop; mash the
+        keyboard over the top. Switch modes to hear why chord-aware pitch is
+        worth building.
+      </p>
+
+      <button id="go" class="go">Start</button>
+
+      <fieldset class="group" style="margin-top: 22px;">
+        <legend>How mashed keys are pitched</legend>
+        <div class="choices" id="mode-choices">
+          <button class="choice" data-mode="fixed" aria-pressed="true">
+            <strong>Today</strong><span>Fixed C pentatonic, whatever chord is playing</span>
+          </button>
+          <button class="choice" data-mode="chord" aria-pressed="false">
+            <strong>Proposed</strong><span>Same key, repitched into the current chord</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="chordbox">
+        <b id="chord">—</b>
+        <span id="chord-note">Press Start, then hold down a row of keys.</span>
+      </div>
+
+      <div class="viz" id="viz"></div>
+
+      <div class="listen">
+        <p><strong>What to listen for:</strong> let the loop reach the <b>E</b>
+          chord (the tense one near the end of the phrase) and mash there.</p>
+        <p>In <strong>Today</strong> mode the keyboard keeps playing C and D
+          against E major's G&sharp; and B. That grinding is the thing that
+          breaks as soon as a song has real harmonic motion — and it is marked
+          in red below.</p>
+        <p>In <strong>Proposed</strong> mode the same physical keys land on
+          chord tones instead. Left is still low, right is still high, so the
+          spatial mapping a toddler learns survives intact.</p>
+      </div>
+
+      <p class="keys">
+        Public-domain melody, transcribed by hand and synthesised with the
+        app's own AudioEngine. Nothing here is wired into KidBored.
+      </p>
+    </div>
+
+    <script type="module">
+      import { AudioEngine } from '../src/audio/engine.js'
+      import { resolveKey } from '../src/input/keys.js'
+      import { midiForIndex, midiToFreq } from '../src/audio/scales.js'
+
+      const EIGHTH = 0.26
+
+      // Greensleeves, A minor. [midi, length in eighths]; null is a rest.
+      const MELODY = [
+        [69, 1],
+        [72, 2], [74, 1], [76, 2], [77, 1],
+        [76, 3], [74, 2], [71, 1],
+        [67, 2], [69, 1], [71, 2], [72, 1],
+        [69, 3], [69, 2], [68, 1],
+        [69, 2], [71, 1], [68, 2], [64, 1],
+        [69, 3], [null, 3],
+      ]
+
+      // One chord per 6/8 bar, after the single-eighth pickup.
+      const BARS = ['Am', 'G', 'G', 'E', 'E', 'Am']
+
+      const CHORDS = {
+        Am: { root: 45, degrees: [0, 3, 5, 7, 10], tones: [0, 4, 9] },
+        G:  { root: 43, degrees: [0, 2, 4, 7, 9],  tones: [7, 11, 2] },
+        E:  { root: 40, degrees: [0, 2, 4, 7, 9],  tones: [4, 8, 11] },
+      }
+
+      const TIMELINE = []
+      let cursor = 0
+      for (const [midi, len] of MELODY) {
+        TIMELINE.push({ at: cursor, midi, len })
+        cursor += len
+      }
+      const LOOP = cursor
+
+      let engine = null
+      let mode = 'fixed'
+      let startedAt = 0
+      let scheduled = 0
+      let timer = null
+
+      const $ = (s) => document.querySelector(s)
+      const viz = $('#viz')
+
+      function chordAt(pos) {
+        const bar = pos < 1 ? 0 : Math.floor((pos - 1) / 6) % BARS.length
+        return BARS[bar]
+      }
+
+      /** The proposal: key -> scale degree stays fixed, degree -> pitch follows the chord. */
+      function chordAwarePitch(noteIndex, chord) {
+        const d = chord.degrees
+        const octave = Math.min(Math.floor(noteIndex / d.length), 2)
+        return chord.root + octave * 12 + d[noteIndex % d.length]
+      }
+
+      function pluck(freq, time, dur, type, peak, dest) {
+        const osc = engine.ctx.createOscillator()
+        const env = engine.ctx.createGain()
+        osc.type = type
+        osc.frequency.value = freq
+        env.gain.setValueAtTime(0.0001, time)
+        env.gain.exponentialRampToValueAtTime(peak, time + 0.012)
+        env.gain.exponentialRampToValueAtTime(0.0001, time + dur)
+        osc.connect(env).connect(dest)
+        osc.start(time)
+        osc.stop(time + dur + 0.05)
+      }
+
+      function schedule() {
+        const ctx = engine.ctx
+        const [dry, wet] = engine.destinationPair
+
+        while (startedAt + scheduled * EIGHTH < ctx.currentTime + 0.3) {
+          const pos = scheduled % LOOP
+          const when = startedAt + scheduled * EIGHTH
+
+          const note = TIMELINE.find((n) => n.at === pos)
+          if (note && note.midi !== null) {
+            pluck(midiToFreq(note.midi), when, note.len * EIGHTH * 0.9, 'triangle', 0.17, dry)
+            pluck(midiToFreq(note.midi), when, note.len * EIGHTH * 0.9, 'sine', 0.06, wet)
+          }
+
+          // Chord pad on the downbeat of each bar.
+          if (pos >= 1 && (pos - 1) % 6 === 0) {
+            const chord = CHORDS[chordAt(pos)]
+            for (const semi of chord.tones) {
+              const midi = chord.root + ((semi - (chord.root % 12) + 24) % 12)
+              pluck(midiToFreq(midi), when, EIGHTH * 5.6, 'sawtooth', 0.045, dry)
+            }
+          }
+
+          scheduled++
+        }
+
+        const now = ((ctx.currentTime - startedAt) / EIGHTH) % LOOP
+        const name = chordAt(now)
+        if ($('#chord').textContent !== name) {
+          $('#chord').textContent = name
+          $('#chord-note').textContent =
+            name === 'E'
+              ? 'The tense one. Mash here and switch modes.'
+              : 'Mash freely.'
+        }
+      }
+
+      function currentChordName() {
+        return chordAt(((engine.ctx.currentTime - startedAt) / EIGHTH) % LOOP)
+      }
+
+      function showNote(label, clash) {
+        const el = document.createElement('i')
+        el.textContent = label
+        if (clash) el.className = 'clash'
+        viz.prepend(el)
+        while (viz.children.length > 14) viz.lastChild.remove()
+      }
+
+      const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+      /** True if this pitch sits a semitone or tritone from any sounding chord tone. */
+      function clashes(midi, chord) {
+        const pc = ((midi % 12) + 12) % 12
+        return chord.tones.some((tone) => {
+          const interval = (((pc - tone) % 12) + 12) % 12
+          const ic = Math.min(interval, 12 - interval)
+          return ic === 1 || ic === 6
+        })
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (!engine || e.metaKey || e.ctrlKey || e.altKey) return
+        const k = resolveKey(e)
+        if (!k) return
+        e.preventDefault()
+
+        const name = currentChordName()
+        const chord = CHORDS[name]
+
+        let midi
+        if (mode === 'chord') {
+          midi = chordAwarePitch(k.noteIndex, chord)
+        } else {
+          // Today's behaviour: always the fixed C pentatonic, whatever plays.
+          midi = midiForIndex(k.noteIndex)
+        }
+
+        engine.playFreq(midiToFreq(midi), 0.9)
+
+        // Flag semitone / tritone collisions against the sounding chord.
+        showNote(NAMES[((midi % 12) + 12) % 12], clashes(midi, chord))
+      })
+
+      $('#mode-choices').addEventListener('click', (e) => {
+        const btn = e.target.closest('.choice')
+        if (!btn) return
+        document.querySelectorAll('#mode-choices .choice')
+          .forEach((b) => b.setAttribute('aria-pressed', 'false'))
+        btn.setAttribute('aria-pressed', 'true')
+        mode = btn.dataset.mode
+        viz.replaceChildren()
+      })
+
+      $('#go').addEventListener('click', async () => {
+        if (!engine) {
+          engine = new AudioEngine()
+          await engine.resume()
+          startedAt = engine.ctx.currentTime + 0.15
+          timer = setInterval(schedule, 25)
+          $('#go').textContent = 'Playing — mash the keyboard'
+        } else {
+          clearInterval(timer)
+          engine.ctx.close()
+          engine = null
+          $('#go').textContent = 'Start'
+          $('#chord').textContent = '—'
+        }
+      })
+
+      window.addEventListener('error', (ev) => {
+        document.title = 'greensleeves-error: ' + ev.message
+      })
+      // Self-check: the whole point of the demo is that fixed pitching clashes
+      // against chords outside C, and chord-aware pitching never does. If that
+      // is not true, the demo is lying, so measure it rather than claim it.
+      const report = []
+      for (const name of ['Am', 'G', 'E']) {
+        const chord = CHORDS[name]
+        let fixedBad = 0
+        let awareBad = 0
+        for (let i = 0; i <= 17; i++) {
+          if (clashes(midiForIndex(i), chord)) fixedBad++
+          if (clashes(chordAwarePitch(i, chord), chord)) awareBad++
+        }
+        report.push(`${name}: fixed=${fixedBad}/18 chord-aware=${awareBad}/18`)
+      }
+      const pre = document.createElement('pre')
+      pre.id = 'selfcheck'
+      pre.hidden = true
+      pre.textContent = report.join('\n')
+      document.body.appendChild(pre)
+
+      document.title = 'greensleeves-ok'
+    </script>
+  </body>
+</html>
