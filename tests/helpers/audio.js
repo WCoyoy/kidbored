@@ -102,6 +102,27 @@ export function zeroCrossingRate(data, { sampleRate = SAMPLE_RATE, from = 0, len
   return crossings / (count / sampleRate)
 }
 
+/**
+ * Energy at one frequency, via Goertzel. Cheaper than a full FFT and exactly
+ * what is needed to ask "is this specific note present in the mix?" — which a
+ * pitch tracker cannot answer once several notes sound at once.
+ */
+export function energyAt(data, freq, { sampleRate = SAMPLE_RATE, from = 0.02, length = 0.2 } = {}) {
+  const start = atSecond(from, sampleRate)
+  const count = Math.min(atSecond(length, sampleRate), data.length - start)
+  if (count <= 0) return 0
+
+  const coeff = 2 * Math.cos((2 * Math.PI * freq) / sampleRate)
+  let s1 = 0
+  let s2 = 0
+  for (let i = 0; i < count; i++) {
+    const s0 = data[start + i] + coeff * s1 - s2
+    s2 = s1
+    s1 = s0
+  }
+  return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) / count
+}
+
 /** Distance between two frequencies in cents; 100 cents is a semitone. */
 export function cents(a, b) {
   return Math.abs(1200 * Math.log2(a / b))

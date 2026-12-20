@@ -39,6 +39,22 @@ export function clashesWith(midi, chordName) {
   })
 }
 
+/**
+ * The nearest chord tones below a given note, descending.
+ *
+ * Used when several keys land together: the melody note stays on top and
+ * these fill in underneath, so a thickened note is always in key and the tune
+ * is never buried by its own harmony.
+ */
+export function chordTonesBelow(topMidi, chordName, count, { floor = 33 } = {}) {
+  const tones = chord(chordName).tones
+  const found = []
+  for (let midi = Math.round(topMidi) - 1; midi >= floor && found.length < count; midi--) {
+    if (tones.includes(((midi % 12) + 12) % 12)) found.push(midi)
+  }
+  return found
+}
+
 /** Voice a chord's tones at or above its root, for the pad. */
 export function voiceChord(chordName) {
   const c = chord(chordName)

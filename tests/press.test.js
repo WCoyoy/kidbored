@@ -3,7 +3,9 @@ import { PressPlayhead } from '../src/music/press-playhead.js'
 import { SongPlayer } from '../src/music/player.js'
 import { greensleeves } from '../src/music/songs/greensleeves.js'
 import { buildTimeline } from '../src/music/song.js'
-import { render, fundamental, cents } from './helpers/audio.js'
+import { render, fundamental, cents, rms, energyAt } from './helpers/audio.js'
+import { chordTonesBelow } from '../src/music/pitch.js'
+import { CHORDS, chord } from '../src/music/chords.js'
 import { midiToFreq } from '../src/audio/scales.js'
 
 const TIMELINE = buildTimeline(greensleeves)
@@ -17,7 +19,7 @@ function stubEngine() {
   return { ctx, destinationPair: [dry, wet] }
 }
 
-const player = (over = {}) => new SongPlayer(stubEngine(), greensleeves, { pad: 0, sparkle: 0, ...over })
+const player = (over = {}) => new SongPlayer(stubEngine(), greensleeves, { pad: 0, ...over })
 
 suite('press playhead — one note per press', () => {
   const make = (over = {}) => new PressPlayhead({ noteCount: 10, maxNotesPerSecond: 5, ...over })
@@ -104,15 +106,14 @@ suite('song player — press mode', () => {
     assert.equal(played.length, 25, 'presses at a natural pace were dropped')
   })
 
-  test('mashing is throttled but still answers every press', () => {
-    const p = player({ sparkle: 0.05 })
+  test('mashing is throttled, and the spare presses become harmony', () => {
+    const p = player()
     let melody = 0
     for (let t = 0; t < 2; t += 0.01) {
       if (p.press(t)) melody++
     }
     assert.lte(melody, 12, 'mashing shredded the tune')
-    assert.gt(p.sparkles, 50, 'the extra presses were silently ignored')
-    assert.equal(melody + p.sparkles, 200, 'some presses produced nothing at all')
+    assert.gt(p.chordTones, 20, 'the extra presses were thrown away instead of harmonising')
   })
 
   test('the chord follows the note being played', () => {
@@ -180,5 +181,138 @@ suite('rendered audio — the child really is playing the tune', () => {
       assert.lt(cents(hz, expected[i]), 45,
         `note ${i}: wanted ${expected[i].toFixed(1)}Hz, heard ${hz.toFixed(1)}Hz`)
     })
+  })
+})
+
+suite('chord tones below a melody note', () => {
+  test('returns the requested number, all below the top note', () => {
+    const tones = chordTonesBelow(72, 'Am', 3)
+    assert.equal(tones.length, 3)
+    for (const midi of tones) assert.lt(midi, 72, 'a filler voice landed on top of the melody')
+  })
+
+  test('descends, without repeating a pitch', () => {
+    const tones = chordTonesBelow(79, 'C', 4)
+    for (let i = 1; i < tones.length; i++) assert.lt(tones[i], tones[i - 1])
+    assert.equal(new Set(tones).size, tones.length)
+  })
+
+  test('only ever picks notes from the chord', () => {
+    for (const name of Object.keys(CHORDS)) {
+      for (const midi of chordTonesBelow(76, name, 4)) {
+        assert.ok(chord(name).tones.includes(((midi % 12) + 12) % 12),
+          `${name}: ${midi} is not a chord tone`)
+      }
+    }
+  })
+
+  test('stops at the floor rather than descending forever', () => {
+    assert.lte(chordTonesBelow(36, 'Am', 10).length, 10)
+    for (const midi of chordTonesBelow(36, 'Am', 10)) assert.gte(midi, 33)
+  })
+})
+
+suite('a poke is a note, a slap is a chord', () => {
+  // A toddler hits with a palm, so the keys arrive within a few milliseconds
+  // of each other. That gesture should be rewarded, not throttled.
+  const slap = (p, at, keys) => {
+    for (let i = 0; i < keys; i++) p.press(at + i * 0.004)
+  }
+
+  test('a single poke plays one note and no harmony', () => {
+    const p = player()
+    p.press(0)
+    assert.equal(p.noteCursor, 1)
+    assert.equal(p.chordTones, 0, 'a single key produced a chord')
+  })
+
+  test('a slap plays one melody note thickened into a chord', () => {
+    const p = player()
+    slap(p, 0, 5)
+    assert.equal(p.noteCursor, 1, 'a slap skipped ahead through the tune')
+    assert.equal(p.chordTones, 4, 'the slap did not thicken into a chord')
+  })
+
+  test('a two-key press still gives something richer than one', () => {
+    // Cheap keyboards have poor rollover, so 2 keys has to already feel good.
+    const p = player()
+    slap(p, 0, 2)
+    assert.equal(p.noteCursor, 1)
+    assert.equal(p.chordTones, 1)
+  })
+
+  test('thickening is capped so a long mash cannot pile up voices', () => {
+    const p = player({ maxChordVoices: 4 })
+    slap(p, 0, 40)
+    assert.equal(p.chordTones, 4, 'twenty voices would turn into mud')
+  })
+
+  test('the next gesture starts a fresh chord on the next note', () => {
+    const p = player()
+    slap(p, 0, 3)
+    slap(p, 0.3, 3)
+    assert.equal(p.noteCursor, 2, 'the second slap did not advance the tune')
+    assert.equal(p.chordTones, 4)
+  })
+
+  test('separate pokes never accumulate harmony', () => {
+    const p = player()
+    for (let i = 0; i < 12; i++) p.press(i * 0.3)
+    assert.equal(p.noteCursor, 12)
+    assert.equal(p.chordTones, 0, 'deliberate single presses grew a chord anyway')
+  })
+
+  test('the keyboard keeps answering after the song is over', () => {
+    const p = player()
+    const total = TIMELINE.notes.length
+    for (let i = 0; i < total; i++) p.press(i * 0.3)
+    assert.ok(p.finished)
+
+    const before = p.chordTones
+    for (let i = 0; i < 6; i++) p.press(100 + i * 0.3)
+    assert.gt(p.chordTones, before, 'the keys went dead once the tune ended')
+  })
+})
+
+suite('rendered audio — a slap really is bigger than a poke', () => {
+  test('five keys together render more sound than one', async () => {
+    const poke = await render(1.2, (e) => {
+      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      p.press(0)
+    })
+    const palm = await render(1.2, (e) => {
+      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      for (let i = 0; i < 5; i++) p.press(i * 0.004)
+    })
+    assert.gt(rms(palm), rms(poke) * 1.3,
+      `slap ${rms(palm).toFixed(4)} was not meaningfully bigger than poke ${rms(poke).toFixed(4)}`)
+  })
+
+  // Measured in the mix, not inferred from the helper: with four voices
+  // sounding, a pitch tracker cannot tell us this, but Goertzel can.
+  test('the melody is still clearly present inside a slap', async () => {
+    const data = await render(1.2, (e) => {
+      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      for (let i = 0; i < 4; i++) p.press(i * 0.004)
+    })
+
+    const top = TIMELINE.notes[0].midi
+    const melody = energyAt(data, midiToFreq(top))
+    const offNote = energyAt(data, midiToFreq(top + 1))
+
+    assert.gt(rms(data), 0.004, 'the slap was inaudible')
+    assert.gt(melody, offNote * 3,
+      `melody buried: ${melody.toFixed(5)} vs off-note ${offNote.toFixed(5)}`)
+  })
+
+  test('every harmony voice is audible in the mix too', async () => {
+    const data = await render(1.2, (e) => {
+      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      for (let i = 0; i < 3; i++) p.press(i * 0.004)
+    })
+    for (const midi of chordTonesBelow(TIMELINE.notes[0].midi, 'Am', 2)) {
+      assert.gt(energyAt(data, midiToFreq(midi)), energyAt(data, midiToFreq(midi + 1)) * 2,
+        `harmony note ${midi} is not actually sounding`)
+    }
   })
 })

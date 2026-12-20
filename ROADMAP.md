@@ -124,6 +124,23 @@ Two things worth remembering about this decision:
 
 Time-gated playback survives as the free-play mode.
 
+### A poke is a note, a slap is a chord — SHIPPED
+
+Keys landing together thicken the current melody note with chord tones
+underneath instead of advancing it. The size of the gesture becomes the size
+of the sound.
+
+This matters more than it sounds, because a toddler's natural input is a palm
+or a forearm, not a finger. Under the previous rule that gesture produced one
+note and a pile of discarded presses; now it produces a chord. It also retires
+the "sparkle" consolation sound — spare presses become harmony, so nothing is
+thrown away and the rate limit stops feeling like one.
+
+Deliberately capped at four added voices, and tuned so **two** keys already
+sound richer than one: cheap keyboards have poor rollover and ghosting, so a
+nine-key slap may only report three. Requiring five keys for the effect would
+work on a good keyboard and feel broken on a school Chromebook.
+
 ## Not yet wired into the app
 
 The song engine lives in `experiments/greensleeves.html`. The app itself still
