@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>KidBored</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+
+    <!-- Parent start screen. Also supplies the user gesture AudioContext needs. -->
+    <section id="start" class="screen">
+      <div class="panel">
+        <h1 class="logo">kid<span>bored</span></h1>
+        <p class="tagline">Let them mash. It builds something.</p>
+
+        <fieldset class="group">
+          <legend>Who's playing?</legend>
+          <div class="choices" id="age-choices">
+            <button class="choice" data-age="toddler" aria-pressed="true">
+              <strong>Toddler</strong><span>1&ndash;3 &middot; colors &amp; cause-effect</span>
+            </button>
+            <button class="choice" data-age="preschool" aria-pressed="false">
+              <strong>Preschool</strong><span>4&ndash;5 &middot; letters &amp; targets</span>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>Play for</legend>
+          <div class="choices small" id="timer-choices">
+            <button class="choice" data-min="0" aria-pressed="false">No limit</button>
+            <button class="choice" data-min="5" aria-pressed="false">5 min</button>
+            <button class="choice" data-min="10" aria-pressed="true">10 min</button>
+            <button class="choice" data-min="20" aria-pressed="false">20 min</button>
+          </div>
+        </fieldset>
+
+        <label class="toggle">
+          <input type="checkbox" id="music-toggle" checked />
+          <span>Music builds as they play</span>
+        </label>
+
+        <button id="go" class="go">Start</button>
+        <p class="fineprint" id="lock-note"></p>
+      </div>
+    </section>
+
+    <!-- Shown while playing: fades out, parent-only affordances -->
+    <div id="hint" class="hint" hidden>Hold <kbd>Esc</kbd> to exit</div>
+
+    <!-- End-of-timer screen, gated behind a press-and-hold so a kid can't dismiss it -->
+    <section id="done" class="screen" hidden>
+      <div class="panel center">
+        <h2 class="done-title">All done!</h2>
+        <p class="tagline" id="done-stats"></p>
+        <button id="unlock" class="hold">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="track" cx="50" cy="50" r="44" />
+            <circle class="fill" cx="50" cy="50" r="44" />
+          </svg>
+          <span>Hold to unlock</span>
+        </button>
+        <button id="save" class="ghost">Save their picture</button>
+      </div>
+    </section>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Static check + browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      # GitHub's ubuntu runners ship google-chrome-stable, and tests/run.sh
+      # finds it on PATH by itself. Fail loudly here rather than 127 later.
+      - name: Confirm Chrome is present
+        run: |
+          command -v google-chrome-stable || command -v google-chrome || {
+            echo "::error::No Chrome on this runner image"
+            exit 1
+          }
+          google-chrome-stable --version
+
+      # --no-sandbox because the runner has no user namespaces available;
+      # --disable-dev-shm-usage because /dev/shm is tiny in a container.
+      - name: Run test suite
+        env:
+          CHROME_FLAGS: --no-sandbox --disable-dev-shm-usage
+        run: ./tests/run.sh

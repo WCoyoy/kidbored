@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KidBored tests</title>
+    <style>
+      body { background:#0d1017; color:#eef2f8; font:14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin:0; padding:28px; }
+      h1 { font-size:19px; margin:0 0 4px; }
+      #summary { font-size:15px; font-weight:700; margin:0 0 20px; }
+      #summary.ok { color:#49d17a; }
+      #summary.bad { color:#ff6b6b; }
+      .suite { margin:0 0 18px; }
+      .suite h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:#98a3b8; margin:0 0 6px; font-weight:700; }
+      .pass, .fail { padding:2px 0 2px 12px; border-left:2px solid; white-space:pre-wrap; }
+      .pass { border-color:#2b6b42; color:#9fb3a6; }
+      .fail { border-color:#ff6b6b; color:#ff9d9d; }
+      #machine { position:absolute; left:-9999px; }
+    </style>
+  </head>
+  <body>
+    <h1>KidBored tests</h1>
+    <p id="summary">running…</p>
+    <div id="out"></div>
+    <pre id="machine"></pre>
+
+    <script type="module">
+      // A failed import or a top-level throw must still produce a parseable
+      // result, or the CLI runner would just hang and look like a pass.
+      const bail = (what) => {
+        const el = document.querySelector('#machine')
+        if (el && !el.textContent) {
+          el.textContent = `KIDBORED-RESULT total=0 passed=0 failed=1\nFAIL harness :: ${what}`
+          document.querySelector('#summary').textContent = `harness error: ${what}`
+          document.querySelector('#summary').className = 'bad'
+        }
+      }
+      window.addEventListener('error', (e) => bail(e.message))
+      window.addEventListener('unhandledrejection', (e) => bail(String(e.reason)))
+
+      try {
+        await import('./scales.test.js')
+        await import('./keys.test.js')
+        await import('./stage.test.js')
+        await import('./modes.test.js')
+        await import('./shell.test.js')
+        const { runAll } = await import('./harness.js')
+        await runAll()
+      } catch (e) {
+        bail(`${e.name}: ${e.message}`)
+      }
+    </script>
+  </body>
+</html>

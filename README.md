@@ -1,0 +1,122 @@
+# KidBored
+
+[![CI](https://github.com/WCoyoy/kidbored/actions/workflows/ci.yml/badge.svg)](https://github.com/WCoyoy/kidbored/actions/workflows/ci.yml)
+
+A keyboard-mashing playground for young kids that *accumulates* instead of just
+flashing. Every key press permanently paints the screen and plays a note; the
+music grows layers as they play; a timer winds the session down gently and hands
+control back to a grown-up.
+
+## Run it
+
+No build step, no dependencies, no Node. It's plain ES modules:
+
+```sh
+cd kidbored
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. (It must be served over http, not opened as a
+`file://` path — ES modules are blocked on `file://`.)
+
+## Tests
+
+```sh
+./tests/run.sh          # headless, exits non-zero on failure
+```
+
+82 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
+
+1. `tests/check-static.py` — a sub-second pass with no browser, verifying that
+   every import resolves to a real export, that relative specifiers keep their
+   `.js` extension, and that every element `main.js` reaches for exists in
+   `index.html`. This covers `src/main.js`, which no test imports and which
+   would otherwise ship a broken import unnoticed.
+2. The browser suite, through headless Chrome.
+
+Point it at another browser with `CHROME=/path/to/chrome ./tests/run.sh`, or
+add flags with `CHROME_FLAGS="--no-sandbox" ./tests/run.sh` for containers.
+CI (`.github/workflows/ci.yml`) runs exactly the same script on every push.
+
+You can also just open <http://localhost:8000/tests/> in a browser to watch them
+run.
+
+Tests execute against **real** Canvas, WebAudio and `KeyboardEvent` rather than
+fakes, because nearly all of this code is thin glue over browser APIs — a
+jsdom-style stub would happily accept calls a real canvas rejects. The mode
+tests use a real `Stage` with a spy audio engine, so the canvas paths in
+`paint.js` are genuinely exercised.
+
+What's covered, in rough order of how much it matters:
+
+| Suite | Guards |
+| --- | --- |
+| `scales.test.js` | That the pentatonic really contains no semitone or tritone — the thing that makes mashing sound good. Octave maths, A4 = 440, usable frequency range. |
+| `keys.test.js` | Auto-repeat, bare modifiers and modifier combos produce nothing. x rises left→right, y rises top→bottom, pitch never falls rightward, the number row outranks the Z row. Unmapped keys stay deterministic and on screen. |
+| `stage.test.js` | The particle pool is hard-bounded at 1400 under 20,000 spawns, slots don't leak state when recycled, physics ages and retires particles, the keep layer survives a resize. |
+| `modes.test.js` | Toddler celebrates once per 40 presses; preschool never repeats a target, and **a wrong letter is never punished** — no score change, no fanfare, but still a note and still spoken. |
+| `shell.test.js` | `engage()` degrades gracefully when every lock is refused; hold-to-unlock fires on a sustained hold, and *doesn't* on a tap, a slide-off, or twenty mashed presses. |
+
+The cancel tests assert the progress ring was genuinely filling before they
+cancel it, so they can't pass just because the hold never started.
+
+## How it works
+
+| Path | Role |
+| --- | --- |
+| `src/input/keys.js` | Maps a physical key to a screen position *and* a scale degree. Left key → left of screen → low note. This spatial honesty is the one thing a pre-verbal kid can actually learn here. |
+| `src/audio/scales.js` | C major pentatonic. No two notes clash, so mashing twelve keys still sounds deliberate. |
+| `src/audio/engine.js` | Synthesised bell voices, capped at 14 with oldest-stolen, compressed. No audio files. |
+| `src/audio/backing.js` | Lookahead-scheduled backing track. Pad / bass / arpeggio / shaker unlock at 4 / 18 / 42 / 75 presses. |
+| `src/render/stage.js` | Two canvases: `keep` (never cleared, the accretion) and the frame buffer. 1400 pooled particles. |
+| `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
+| `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
+| `src/shell/lock.js` | Fullscreen + keyboard lock + pointer lock, all feature-detected. |
+
+## What the lock can and cannot do
+
+A web page **cannot** become a kiosk. Be honest with yourself about this:
+
+| Keys | Status |
+| --- | --- |
+| Esc, Tab, F11, Ctrl+T/W/N, browser shortcuts | Captured in fullscreen with keyboard lock |
+| Alt+Tab / Cmd+Tab | Platform-dependent — never rely on it |
+| Ctrl+Alt+Del, power button, Caps Lock, macOS trackpad space-switch | **Never blockable from script, at any permission level** |
+
+Keyboard lock also turns Esc into hold-to-exit, which doubles as the parent
+escape hatch. The result is *toddler-resistant*, not toddler-proof.
+
+Pointer lock, not screen dimming, is what keeps the mouse from wandering onto a
+second monitor — it's more reliable and works in every browser.
+
+## Truly locking it down (parent setup)
+
+**Chrome kiosk mode** — the real answer on a laptop or desktop:
+
+```sh
+# macOS
+open -na "Google Chrome" --args --kiosk --app=http://localhost:8000
+
+# Windows
+chrome.exe --kiosk --app=http://localhost:8000
+```
+
+**iPad** — Settings → Accessibility → Guided Access, then triple-click the side
+button once the page is open.
+
+**Windows shared PC** — Settings → Accounts → Other users → Set up a kiosk
+(Assigned Access).
+
+## Deploying
+
+It's static files. Upload the folder; there is nothing to build.
+
+- **Cloudflare Pages / Netlify** — drop the folder in, free, instant HTTPS.
+- **AWS** — S3 bucket + CloudFront + an ACM cert in `us-east-1`. Works fine,
+  just more setup for the same result.
+- **Railway** — don't. You'd be paying for an always-on container to serve
+  static files a CDN gives you for free.
+
+Keeping it fully static with no accounts, no analytics IDs and no ad targeting
+means there is no personal information to collect, which keeps COPPA out of
+scope entirely. That's an architectural decision worth protecting.
