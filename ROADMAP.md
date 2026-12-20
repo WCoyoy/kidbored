@@ -103,6 +103,35 @@ Along the way the rendered-audio tests caught two bugs that no amount of
 reading would have: a pitch helper reporting octave partials, and an octave cap
 in `pitchInChord` that folded the keyboard back on itself at index 15.
 
+### Keys play the song — SHIPPED
+
+Free improvisation over a backing track sounded random however consonant it
+was, because the keys were never connected to the song. Chord-aware pitch
+solved the wrong problem well.
+
+Now any key plays the next melody note. The child is playing Greensleeves and
+cannot play it wrong, and "I press, the song moves forward" is a far more
+immediate cause-and-effect for a two-year-old than "left is a lower pitch".
+
+Two things worth remembering about this decision:
+
+- An earlier objection that one-note-per-press "destroys the tune" was too
+  strong. Melodic contour, not duration, carries most of a tune's identity.
+- The rate limit is load bearing, not polish. At ten presses a second a
+  toddler would cross two hundred notes in twenty seconds, which is the blur
+  the mechanic exists to avoid. Presses above the cap answer with a sparkle so
+  nothing feels ignored.
+
+Time-gated playback survives as the free-play mode.
+
+## Not yet wired into the app
+
+The song engine lives in `experiments/greensleeves.html`. The app itself still
+plays the original four-bar loop in `src/audio/backing.js`. Connecting them
+means deciding which age mode gets which music behaviour — the proposal on the
+table is toddler to Play-the-song and preschool to free play, so the parent
+makes one fewer choice.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state
@@ -114,6 +143,8 @@ in `pitchInChord` that folded the keyboard back on itself at index 15.
   ruleset.
 - Instrumentation now has two plausible drivers: song structure (verse adds
   bass, refrain adds shaker) and press density. They compete for the same slot.
+- Should a press also fill a bouquet slot, so melody progress and visual
+  progress are one number and finishing the song finishes the picture?
 - Melody and mashed keys are two musical voices and can muddy each other.
   Ducking the mash voices slightly under melody notes is untried.
 - The timer's four-second fade can land mid-phrase. Ending on a bar line would

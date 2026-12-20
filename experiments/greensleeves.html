@@ -33,13 +33,13 @@
       <button id="go" class="go">Start</button>
 
       <fieldset class="group" style="margin-top: 20px;">
-        <legend>How mashed keys are pitched</legend>
+        <legend>What the keys do</legend>
         <div class="choices" id="mode-choices">
-          <button class="choice" data-mode="chord" aria-pressed="true">
-            <strong>Chord-aware</strong><span>Repitched into whatever chord is playing</span>
+          <button class="choice" data-mode="press" aria-pressed="true">
+            <strong>Play the song</strong><span>Any key plays the next note of the tune</span>
           </button>
-          <button class="choice" data-mode="fixed" aria-pressed="false">
-            <strong>Fixed scale</strong><span>The old behaviour, for comparison</span>
+          <button class="choice" data-mode="free" aria-pressed="false">
+            <strong>Free play</strong><span>Keys improvise; the melody runs on its own</span>
           </button>
         </div>
       </fieldset>
@@ -49,19 +49,21 @@
       <p class="state" id="state">waiting</p>
 
       <div class="listen">
-        <p><strong>The gate:</strong> the melody only advances while you are
-          pressing. Stop for a few seconds and it holds — but the chord keeps
-          breathing underneath, so it never goes silent.</p>
-        <p><strong>The pitch:</strong> let it reach the <b>E</b> chord and
-          switch to <em>Fixed scale</em>. Fourteen of the eighteen reachable
-          keys grind against that chord under the old behaviour.</p>
+        <p><strong>Play the song:</strong> every key plays the next note of
+          Greensleeves, so you cannot play it wrong. Mash and it throttles to
+          about five notes a second — the extra presses answer with a soft
+          sparkle instead of shredding the tune.</p>
+        <p><strong>Free play:</strong> the earlier behaviour. The melody runs
+          by itself while your keys improvise over it, always in the current
+          chord. Consonant, but the keys are not playing the song — which is
+          what made it feel random.</p>
       </div>
     </div>
 
     <script type="module">
       import { AudioEngine } from '../src/audio/engine.js'
       import { resolveKey } from '../src/input/keys.js'
-      import { midiForIndex, midiToFreq } from '../src/audio/scales.js'
+      import { midiToFreq } from '../src/audio/scales.js'
       import { SongPlayer } from '../src/music/player.js'
       import { pitchInChord } from '../src/music/pitch.js'
       import { greensleeves } from '../src/music/songs/greensleeves.js'
@@ -70,14 +72,14 @@
       let engine = null
       let player = null
       let ticker = null
-      let mode = 'chord'
+      let mode = 'press'
 
       function frame() {
         const now = engine.ctx.currentTime
         player.update(now)
         $('#chord').textContent = player.chordNow()
         $('#progress').style.width = `${(player.progress * 100).toFixed(1)}%`
-        const live = player.head.isEngaged(now)
+        const live = player.isEngaged(now)
         $('#state').textContent = player.finished
           ? 'finished'
           : live ? 'playing' : 'waiting for you'
@@ -93,10 +95,12 @@
         const now = engine.ctx.currentTime
         player.press(now)
 
-        const midi = mode === 'chord'
-          ? pitchInChord(k.noteIndex, player.chordNow())
-          : midiForIndex(k.noteIndex)
-        engine.playFreq(midiToFreq(midi), 0.85)
+        // In Play-the-song the press IS the melody note, so adding a second
+        // voice on top would just muddy it. In Free play the keys are the
+        // child's own part, pitched into the current chord.
+        if (mode === 'free') {
+          engine.playFreq(midiToFreq(pitchInChord(k.noteIndex, player.chordNow())), 0.85)
+        }
       })
 
       $('#mode-choices').addEventListener('click', (e) => {
@@ -106,7 +110,16 @@
           .forEach((b) => b.setAttribute('aria-pressed', 'false'))
         btn.setAttribute('aria-pressed', 'true')
         mode = btn.dataset.mode
+        if (engine) restart()
       })
+
+      function restart() {
+        player = new SongPlayer(engine, greensleeves, {
+          mode: mode === 'press' ? 'press' : 'time',
+        })
+        player.reset(engine.ctx.currentTime)
+        player.onFinish = () => engine.fanfare(8, 7)
+      }
 
       $('#go').addEventListener('click', async () => {
         if (engine) {
@@ -120,12 +133,10 @@
         }
         engine = new AudioEngine()
         await engine.resume()
-        player = new SongPlayer(engine, greensleeves)
-        player.reset(engine.ctx.currentTime)
-        player.onFinish = () => engine.fanfare(8, 7)
+        restart()
         ticker = setInterval(frame, 25)
         $('#go').textContent = 'Stop'
-        $('#hint-text').textContent = 'Mash. Stop, and the melody waits.'
+        $('#hint-text').textContent = 'Hit any key to play the next note.'
       })
 
       window.addEventListener('error', (e) => { document.title = 'error: ' + e.message })

@@ -60,6 +60,9 @@ export const assert = {
   lte(a, b, msg = 'expected a <= b') {
     if (!(a <= b)) fail(msg, `${show(a)} > ${show(b)}`)
   },
+  gte(a, b, msg = 'expected a >= b') {
+    if (!(a >= b)) fail(msg, `${show(a)} < ${show(b)}`)
+  },
   gt(a, b, msg = 'expected a > b') {
     if (!(a > b)) fail(msg, `${show(a)} <= ${show(b)}`)
   },
