@@ -6,13 +6,18 @@ import { ToddlerMode } from './modes/toddler.js'
 import { PreschoolMode } from './modes/preschool.js'
 import { engage, release, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
 import { holdToConfirm } from './shell/hold.js'
+import { parseMinutes, MAX_MINUTES } from './shell/duration.js'
+import { wirePause } from './shell/pause.js'
 
 const $ = (sel) => document.querySelector(sel)
 
 const stageEl = $('#stage')
 const startScreen = $('#start')
 const doneScreen = $('#done')
+const pauseScreen = $('#pause')
 const hint = $('#hint')
+const customInput = $('#custom-min')
+const customNote = $('#custom-note')
 
 const stage = new Stage(stageEl)
 let audio = null
@@ -40,7 +45,44 @@ wireChoices('#age-choices', (btn) => {
 })
 wireChoices('#timer-choices', (btn) => {
   limitMinutes = Number(btn.dataset.min)
+  customInput.value = ''
+  setCustomNote('')
 })
+
+// A typed length takes over from the presets; clearing the field hands back.
+customInput.addEventListener('input', () => {
+  const raw = customInput.value
+  if (raw.trim() === '') {
+    const active = $('#timer-choices').querySelector('.choice[aria-pressed="true"]')
+    limitMinutes = active ? Number(active.dataset.min) : 10
+    setCustomNote('')
+    return
+  }
+
+  const minutes = parseMinutes(raw)
+  if (minutes === null) {
+    // Keep the previous good value rather than starting on a nonsense timer.
+    setCustomNote(`Enter 1\u2013${MAX_MINUTES} minutes.`, true)
+    return
+  }
+
+  limitMinutes = minutes
+  clearPressed('#timer-choices')
+
+  const typed = Number(raw)
+  if (minutes < typed) setCustomNote(`Capped at ${minutes} min.`, true)
+  else if (typed !== minutes) setCustomNote(`Rounded to ${minutes} min.`)
+  else setCustomNote(`Ends after ${minutes} min.`)
+})
+
+function setCustomNote(text, warn = false) {
+  customNote.textContent = text
+  customNote.className = warn ? 'custom-note warn' : 'custom-note'
+}
+
+function clearPressed(sel) {
+  $(sel).querySelectorAll('.choice').forEach((b) => b.setAttribute('aria-pressed', 'false'))
+}
 
 $('#music-toggle').addEventListener('change', (e) => {
   musicOn = e.target.checked
@@ -53,7 +95,7 @@ function wireChoices(sel, onPick) {
   group.addEventListener('click', (e) => {
     const btn = e.target.closest('.choice')
     if (!btn) return
-    group.querySelectorAll('.choice').forEach((b) => b.setAttribute('aria-pressed', 'false'))
+    clearPressed(sel)
     btn.setAttribute('aria-pressed', 'true')
     onPick(btn)
   })
@@ -68,6 +110,10 @@ async function begin() {
     backing = new Backing(audio)
   }
   await audio.resume()
+  // A restart after the timer began winding down would otherwise be silent,
+  // and layer unlocks are cumulative, so both need clearing.
+  audio.resetVolume()
+  backing.reset()
 
   await engage(document.documentElement)
   keepPointerLocked(document.documentElement)
@@ -85,8 +131,7 @@ async function begin() {
   winding = false
   phase = 'playing'
 
-  startScreen.hidden = true
-  doneScreen.hidden = true
+  hideScreens()
   document.body.classList.remove('idle')
 
   hint.hidden = false
@@ -103,10 +148,16 @@ function finish() {
   document.body.classList.add('idle')
 }
 
+function hideScreens() {
+  startScreen.hidden = true
+  doneScreen.hidden = true
+  pauseScreen.hidden = true
+}
+
 async function exitToStart() {
   await release()
   phase = 'idle'
-  doneScreen.hidden = true
+  hideScreens()
   startScreen.hidden = false
   document.body.classList.add('idle')
   if (audio) {
@@ -128,31 +179,33 @@ $('#save').addEventListener('click', () => {
 
 /* ----------------------------------------------------------------- pause */
 
-const pauseScreen = document.createElement('section')
-pauseScreen.className = 'screen'
-pauseScreen.hidden = true
-pauseScreen.innerHTML =
-  '<div class="panel center"><h2 class="done-title">Paused</h2>' +
-  '<p class="tagline">Click anywhere to keep playing.</p></div>'
-document.body.appendChild(pauseScreen)
-
 onFullscreenExit(() => {
   if (phase !== 'playing') return
-  phase = 'paused'
-  if (backing) backing.stop()
-  pauseScreen.hidden = false
-  document.body.classList.add('idle')
+  pause()
 })
 
-pauseScreen.addEventListener('click', () => {
-  void (async () => {
-    if (phase !== 'paused') return
-    await engage(document.documentElement)
-    if (musicOn && backing) backing.start()
-    pauseScreen.hidden = true
-    document.body.classList.remove('idle')
-    phase = 'playing'
-  })()
+function pause() {
+  phase = 'paused'
+  if (backing) backing.stop()
+  hint.hidden = true
+  pauseScreen.hidden = false
+  document.body.classList.add('idle')
+}
+
+async function resume() {
+  if (phase !== 'paused') return
+  await engage(document.documentElement)
+  if (musicOn && backing) backing.start()
+  pauseScreen.hidden = true
+  hint.hidden = false
+  document.body.classList.remove('idle')
+  phase = 'playing'
+}
+
+wirePause(pauseScreen, {
+  onContinue: () => void resume(),
+  onRestart: () => void begin(),
+  onMenu: () => void exitToStart(),
 })
 
 /* ----------------------------------------------------------------- input */

@@ -36,11 +36,28 @@
             <button class="choice" data-min="10" aria-pressed="true">10 min</button>
             <button class="choice" data-min="20" aria-pressed="false">20 min</button>
           </div>
+          <div class="custom-time">
+            <label for="custom-min">or set your own</label>
+            <input
+              id="custom-min"
+              type="number"
+              min="1"
+              max="120"
+              step="1"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="min"
+            />
+            <span class="custom-note" id="custom-note" role="status"></span>
+          </div>
         </fieldset>
 
         <label class="toggle">
           <input type="checkbox" id="music-toggle" checked />
-          <span>Music builds as they play</span>
+          <span>
+            <strong>Background music</strong>
+            <em>More instruments join in the longer they play</em>
+          </span>
         </label>
 
         <button id="go" class="go">Start</button>
@@ -50,6 +67,36 @@
 
     <!-- Shown while playing: fades out, parent-only affordances -->
     <div id="hint" class="hint" hidden>Hold <kbd>Esc</kbd> to exit</div>
+
+    <!-- Esc / fullscreen exit lands here. Continue is a plain click; anything
+         that would destroy the picture is gated behind a hold. -->
+    <section id="pause" class="screen" hidden>
+      <div class="panel center">
+        <h2 class="done-title">Paused</h2>
+        <p class="tagline">Their picture is safe.</p>
+
+        <button class="go" data-action="continue">Keep playing</button>
+
+        <div class="pause-actions">
+          <button class="hold small" data-action="restart">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="track" cx="50" cy="50" r="44"></circle>
+              <circle class="fill" cx="50" cy="50" r="44"></circle>
+            </svg>
+            <span>Hold to start over</span>
+          </button>
+          <button class="hold small" data-action="menu">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="track" cx="50" cy="50" r="44"></circle>
+              <circle class="fill" cx="50" cy="50" r="44"></circle>
+            </svg>
+            <span>Hold for the menu</span>
+          </button>
+        </div>
+
+        <p class="fineprint">Starting over clears the picture, so both buttons need a two second hold.</p>
+      </div>
+    </section>
 
     <!-- End-of-timer screen, gated behind a press-and-hold so a kid can't dismiss it -->
     <section id="done" class="screen" hidden>

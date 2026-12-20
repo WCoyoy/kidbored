@@ -143,6 +143,17 @@ export class AudioEngine {
     osc.stop(t + 0.55)
   }
 
+  /**
+   * Undo a previous fadeOut. Needed when a session is restarted from the pause
+   * screen after the timer already began winding down, otherwise the new
+   * session starts silent.
+   */
+  resetVolume(level = 0.9) {
+    const t = this.ctx.currentTime
+    this.master.gain.cancelScheduledValues(t)
+    this.master.gain.setValueAtTime(level, t)
+  }
+
   /** Gentle wind-down when the timer expires, rather than an abrupt cut. */
   fadeOut(seconds = 4) {
     const t = this.ctx.currentTime

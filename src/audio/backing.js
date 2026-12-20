@@ -45,6 +45,15 @@ export class Backing {
     this.presses++
   }
 
+  /**
+   * Forget the session's progress. Without this a restart would begin with the
+   * full band already playing, because layer unlocks are cumulative.
+   */
+  reset() {
+    this.presses = 0
+    this.step = 0
+  }
+
   get layerCount() {
     return Object.values(UNLOCKS).filter((n) => this.presses >= n).length
   }

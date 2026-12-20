@@ -128,16 +128,52 @@ body.idle #stage { cursor: default; }
 }
 .choice[aria-pressed='true'] span { color: #d2b887; }
 
-.toggle {
+/* ---------- Custom session length ---------- */
+
+.custom-time {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 26px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.custom-time label { flex: none; }
+.custom-time input {
+  width: 86px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #1b2230;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.custom-time input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+.custom-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #6b7689;
+}
+.custom-note.warn { color: #e0a33c; }
+
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 22px 0 26px;
   color: var(--muted);
   font-size: 14px;
   cursor: pointer;
 }
-.toggle input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.toggle input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--accent); cursor: pointer; flex: none; }
+.toggle strong { display: block; font-weight: 700; color: var(--ink); font-size: 14px; }
+.toggle em { display: block; margin-top: 2px; font-style: normal; font-size: 12px; color: #6b7689; }
 
 .go {
   width: 100%;
@@ -213,6 +249,22 @@ body.idle #stage { cursor: default; }
   transition: stroke-dashoffset 0.1s linear;
 }
 .hold span { position: relative; width: 80px; line-height: 1.3; }
+
+/* ---------- Pause actions ---------- */
+
+.pause-actions {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin: 24px 0 0;
+}
+.hold.small {
+  width: 112px;
+  height: 112px;
+  margin: 0;
+  font-size: 12px;
+}
+.hold.small span { width: 72px; }
 
 /* ---------- In-play hint ---------- */
 

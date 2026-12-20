@@ -1,6 +1,7 @@
 import { suite, test, assert, spy, delay } from './harness.js'
 import { engage, release, keepPointerLocked, onFullscreenExit, supportNote } from '../src/shell/lock.js'
 import { holdToConfirm } from '../src/shell/hold.js'
+import { wirePause } from '../src/shell/pause.js'
 
 const RING = 2 * Math.PI * 44
 
@@ -161,5 +162,116 @@ suite('hold-to-unlock — the child-resistance gate', () => {
     const offset = parseFloat(b.querySelector('.fill').style.strokeDashoffset)
     assert.close(offset, RING, 0.01, 'ring kept partial progress after release')
     b.remove()
+  })
+})
+
+function pauseScreen() {
+  const root = document.createElement('section')
+  root.innerHTML =
+    '<div class="panel" data-panel>' +
+    '<button class="go" data-action="continue">Keep playing</button>' +
+    '<button class="hold" data-action="restart">' +
+    '<svg viewBox="0 0 100 100"><circle class="fill" cx="50" cy="50" r="44"></circle></svg>' +
+    '<span>Hold to start over</span></button>' +
+    '<button class="hold" data-action="menu">' +
+    '<svg viewBox="0 0 100 100"><circle class="fill" cx="50" cy="50" r="44"></circle></svg>' +
+    '<span>Hold for the menu</span></button></div>'
+  document.body.appendChild(root)
+  return root
+}
+
+suite('pause screen — kid-proofing', () => {
+  test('Keep playing resumes on a single click', () => {
+    const root = pauseScreen()
+    const onContinue = spy()
+    wirePause(root, { onContinue, onRestart: spy(), onMenu: spy() })
+
+    root.querySelector('[data-action="continue"]').click()
+    assert.equal(onContinue.count(), 1)
+    root.remove()
+  })
+
+  // The whole point of the gate: a mashing toddler must not be able to wipe
+  // the picture they just made.
+  test('tapping Start over does NOT restart', async () => {
+    const root = pauseScreen()
+    const onRestart = spy()
+    wirePause(root, { onContinue: spy(), onRestart, onMenu: spy(), holdSeconds: 5 })
+
+    const btn = root.querySelector('[data-action="restart"]')
+    for (let i = 0; i < 15; i++) {
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+      // A real click too: synthetic pointer events do not synthesise one, so
+      // without this a plain click handler on Restart would slip through.
+      btn.click()
+    }
+    await delay(300)
+    assert.equal(onRestart.count(), 0, 'mashing the button restarted the session')
+    root.remove()
+  })
+
+  test('tapping Menu does NOT leave the session', async () => {
+    const root = pauseScreen()
+    const onMenu = spy()
+    wirePause(root, { onContinue: spy(), onRestart: spy(), onMenu, holdSeconds: 5 })
+
+    const btn = root.querySelector('[data-action="menu"]')
+    btn.click()
+    btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await delay(120)
+    btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+    await delay(300)
+    assert.equal(onMenu.count(), 0, 'a tap or click left the session')
+    root.remove()
+  })
+
+  test('a held Start over does restart', async () => {
+    const root = pauseScreen()
+    const onRestart = spy()
+    wirePause(root, { onContinue: spy(), onRestart, onMenu: spy(), holdSeconds: 0.05 })
+
+    root.querySelector('[data-action="restart"]')
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await delay(400)
+    assert.equal(onRestart.count(), 1, 'a deliberate hold should work')
+    root.remove()
+  })
+
+  test('a held Menu does leave the session', async () => {
+    const root = pauseScreen()
+    const onMenu = spy()
+    wirePause(root, { onContinue: spy(), onRestart: spy(), onMenu, holdSeconds: 0.05 })
+
+    root.querySelector('[data-action="menu"]')
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await delay(400)
+    assert.equal(onMenu.count(), 1)
+    root.remove()
+  })
+
+  test('clicking the backdrop resumes, but clicking the panel does not', () => {
+    const root = pauseScreen()
+    const onContinue = spy()
+    wirePause(root, { onContinue, onRestart: spy(), onMenu: spy() })
+
+    root.querySelector('[data-panel]').click()
+    assert.equal(onContinue.count(), 0, 'a click on the panel fell through')
+
+    root.click()
+    assert.equal(onContinue.count(), 1, 'a click on the backdrop should resume')
+    root.remove()
+  })
+
+  test('the hold buttons never double-fire the resume handler', async () => {
+    const root = pauseScreen()
+    const onContinue = spy()
+    wirePause(root, { onContinue, onRestart: spy(), onMenu: spy(), holdSeconds: 0.05 })
+
+    root.querySelector('[data-action="restart"]')
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await delay(400)
+    assert.equal(onContinue.count(), 0, 'restarting also resumed the old session')
+    root.remove()
   })
 })
