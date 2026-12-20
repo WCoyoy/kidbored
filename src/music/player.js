@@ -1,7 +1,7 @@
 import { buildTimeline, chordAt } from './song.js'
 import { Playhead } from './playhead.js'
 import { PressPlayhead, DEFAULT_NOTES_PER_SECOND } from './press-playhead.js'
-import { voiceChord, pitchInChord } from './pitch.js'
+import { voiceChord, chordTonesBelow } from './pitch.js'
 import { midiToFreq } from '../audio/scales.js'
 
 /**
@@ -11,6 +11,13 @@ import { midiToFreq } from '../audio/scales.js'
  *             playing the tune. This is the default: free improvisation over a
  *             backing track sounded random no matter how consonant it was,
  *             because the keys were never connected to the song.
+ *
+ *             Keys landing together THICKEN that note instead of advancing:
+ *             a poke is a single note, a palm slap is a chord. That maps the
+ *             size of the gesture onto the size of the sound, which is a
+ *             relationship a toddler can feel rather than infer — and it is
+ *             the gesture they actually make. It also means the presses a
+ *             rate limit would otherwise discard become harmony instead.
  *
  *   'time'  — the melody runs at its real tempo while the child is pressing
  *             and holds when they stop. Keeps written rhythm; the keys play
@@ -27,13 +34,15 @@ export class SongPlayer {
     notesPerSecond = DEFAULT_NOTES_PER_SECOND,
     melody = 0.17,
     pad = 0.045,
-    sparkle = 0.05,
+    chordVoice = 0.1,
+    maxChordVoices = 4,
   } = {}) {
     this.engine = engine
     this.song = song
     this.mode = mode
     this.grace = grace
-    this.gain = { melody, pad, sparkle }
+    this.gain = { melody, pad, chordVoice }
+    this.maxChordVoices = maxChordVoices
     this.timeline = buildTimeline(song)
 
     this.head = mode === 'time'
@@ -49,8 +58,11 @@ export class SongPlayer {
     this.noteCursor = 0
     this.spanCursor = 0
     this.padsPlayed = 0
-    this.sparkles = 0
+    this.chordTones = 0
+    this.voicesOnNote = 0
     this.lastNoteAt = 0
+    this.lastNoteMidi = 60
+    this.lastNoteLength = 0.3
     this.lastPressAt = -Infinity
     this.lastPadAt = -Infinity
     this.announced = false
@@ -93,21 +105,41 @@ export class SongPlayer {
 
     const index = this.head.press(now)
     if (index === null) {
-      // Too soon, or the song is over. Answer them anyway — an ignored press
-      // feels broken, and this keeps mashing responsive without shredding the
-      // tune.
-      this.playSparkle(now)
+      // Same gesture as the note already sounding, or the song is over. Either
+      // way this press harmonises rather than advancing.
+      this.thicken(now)
       return null
     }
 
     const note = this.timeline.notes[index]
     this.lastNoteAt = note.at
+    this.lastNoteMidi = note.midi
+    this.lastNoteLength = this.soundingLength(note)
+    this.voicesOnNote = 0
     this.noteCursor = index + 1
 
-    this.voice(midiToFreq(note.midi), now, this.soundingLength(note), 'triangle', this.gain.melody)
+    this.voice(midiToFreq(note.midi), now, this.lastNoteLength, 'triangle', this.gain.melody)
     this.emitSpansUpTo(note.at, now)
     this.checkFinish()
     return note
+  }
+
+  /**
+   * Add a chord tone beneath the note already sounding.
+   *
+   * Capped while the song runs so a long mash cannot pile up twenty voices.
+   * Once it is over the cap lifts and the tones cycle, so the keyboard keeps
+   * answering instead of going dead the moment the tune ends.
+   */
+  thicken(now) {
+    const tones = chordTonesBelow(this.lastNoteMidi, this.chordNow(), this.maxChordVoices)
+    if (tones.length === 0) return
+    if (!this.finished && this.voicesOnNote >= this.maxChordVoices) return
+
+    const midi = tones[this.voicesOnNote % tones.length]
+    this.voicesOnNote++
+    this.chordTones++
+    this.voice(midiToFreq(midi), now, this.lastNoteLength, 'triangle', this.gain.chordVoice)
   }
 
   /** Call on a short interval. `now` is engine.ctx.currentTime. */
@@ -163,13 +195,6 @@ export class SongPlayer {
     for (const midi of voiceChord(chordName)) {
       this.voice(midiToFreq(midi), when, dur, 'sawtooth', this.gain.pad, true)
     }
-  }
-
-  /** A soft high answer to a press that was too fast to move the melody. */
-  playSparkle(when) {
-    this.sparkles++
-    const midi = pitchInChord(15 + Math.floor(Math.random() * 4), this.chordNow())
-    this.voice(midiToFreq(midi), when, 0.16, 'sine', this.gain.sparkle)
   }
 
   voice(freq, when, dur, type, peak, soft = false) {

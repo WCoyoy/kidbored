@@ -25,7 +25,7 @@ Then open <http://localhost:8000>. (It must be served over http, not opened as a
 ./tests/run.sh          # headless, exits non-zero on failure
 ```
 
-181 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
+195 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
 
 1. `tests/check-static.py` — a sub-second pass with no browser, verifying that
    every import resolves to a real export, that relative specifiers keep their
@@ -89,7 +89,7 @@ cancel it, so they can't pass just because the hold never started.
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
 | `src/shell/lock.js` | Fullscreen + keyboard lock + pointer lock, all feature-detected. |
 | `src/music/pitch.js` | Resolves a key's scale degree into the chord currently sounding. Key → degree never changes, so left stays low and right stays high; only degree → pitch moves. |
-| `src/music/press-playhead.js` | **Default.** Any key plays the next melody note, so the child plays the tune and cannot play it wrong. Rate limited to ~5 notes/sec, without which a mashing toddler tears through 200 notes in 20 seconds of blur. |
+| `src/music/press-playhead.js` | **Default.** Any key plays the next melody note, so the child plays the tune and cannot play it wrong. Rate limited to ~5 notes/sec, without which a mashing toddler tears through 200 notes in 20 seconds of blur. Keys landing together thicken that note into a chord instead of advancing — a poke is a note, a palm slap is a chord. |
 | `src/music/playhead.js` | The alternative: time-gated. The melody runs at real tempo while they press and holds when they stop. Keeps the written rhythm, but the keys improvise alongside the tune rather than playing it. |
 | `src/music/player.js` | Binds song + playhead + engine, in either mode. The melody waits for them; the pad keeps breathing, because for a toddler silence reads as "I broke it". |
 | `src/music/song.js` | Song format and validator. |
