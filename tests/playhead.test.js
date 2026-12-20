@@ -126,7 +126,7 @@ suite('playhead — the engagement gate', () => {
   })
 })
 
-suite('song player — wiring', () => {
+suite('song player — time mode', () => {
   // A stub standing in for AudioEngine: SongPlayer only needs a context and a
   // destination pair, and we care about scheduling, not sound, here.
   function stubEngine() {
@@ -139,14 +139,14 @@ suite('song player — wiring', () => {
   }
 
   test('emits nothing until a key is pressed', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     p.update(0)
     p.update(5)
     assert.equal(p.noteCursor, 0, 'the song started without the child')
   })
 
   test('emits melody notes once engaged', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     p.press(0)
     p.update(0)
     p.update(1)
@@ -154,7 +154,7 @@ suite('song player — wiring', () => {
   })
 
   test('never emits the same note twice', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     p.press(0)
     for (let t = 0; t <= 2; t += 0.05) p.update(t)
     p.update(2)
@@ -166,7 +166,7 @@ suite('song player — wiring', () => {
   })
 
   test('the harmony keeps breathing while the melody waits', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     p.press(0)
     for (let t = 0; t <= 2.5; t += 0.1) p.update(t)
     const padsWhilePlaying = p.padsPlayed
@@ -179,12 +179,12 @@ suite('song player — wiring', () => {
   })
 
   test('reports the chord under the playhead', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     assert.equal(p.chordNow(), greensleeves.sections.A.chords[0])
   })
 
   test('announces completion exactly once', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     let finishes = 0
     p.onFinish = () => finishes++
     for (let t = 0; t < 400; t += 1) {
@@ -197,7 +197,7 @@ suite('song player — wiring', () => {
   })
 
   test('reset lets the same song be played again from the top', () => {
-    const p = new SongPlayer(stubEngine(), greensleeves)
+    const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     p.press(0)
     for (let t = 0; t <= 5; t += 0.25) p.update(t)
     assert.gt(p.noteCursor, 0)
