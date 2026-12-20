@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    # develop is the integration branch, so it needs post-merge verification
+    # just as much as main. 'master' was here from the initial scaffold and no
+    # longer exists.
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
