@@ -1,4 +1,5 @@
 import { freqForIndex, arpeggio, midiToFreq } from './scales.js'
+import { cancelFrom } from './param.js'
 
 const MAX_VOICES = 14
 
@@ -12,11 +13,20 @@ export class AudioEngine {
   voices = []
   noteToFreq = midiToFreq
 
-  constructor() {
-    this.ctx = new AudioContext({ latencyHint: 'interactive' })
+  /**
+   * @param {BaseAudioContext|null} ctx  Inject an OfflineAudioContext to render
+   *   and assert on real samples; omit for the live context.
+   * @param {{reverb?: number, master?: number}} options
+   *   reverb 0 skips the convolver entirely, which keeps offline renders fast
+   *   and lets pitch analysis see a clean signal.
+   */
+  constructor(ctx = null, { reverb = 0.28, master = 0.9 } = {}) {
+    this.ctx = ctx ?? new AudioContext({ latencyHint: 'interactive' })
+    this.offline = typeof this.ctx.startRendering === 'function'
+    this.level = master
 
     this.master = this.ctx.createGain()
-    this.master.gain.value = 0.9
+    this.master.gain.value = master
 
     // Catches the peaks when a toddler lays a forearm across the keyboard.
     const comp = this.ctx.createDynamicsCompressor()
@@ -26,23 +36,28 @@ export class AudioEngine {
     comp.attack.value = 0.004
     comp.release.value = 0.22
 
-    const reverb = this.ctx.createConvolver()
-    reverb.buffer = this.buildImpulse(2.1, 2.6)
-
     this.dry = this.ctx.createGain()
     this.dry.gain.value = 0.82
     this.wet = this.ctx.createGain()
-    this.wet.gain.value = 0.28
+    this.wet.gain.value = reverb
 
     this.dry.connect(comp)
-    this.wet.connect(reverb)
-    reverb.connect(comp)
+    if (reverb > 0) {
+      const convolver = this.ctx.createConvolver()
+      convolver.buffer = this.buildImpulse(2.1, 2.6)
+      this.wet.connect(convolver)
+      convolver.connect(comp)
+    }
     comp.connect(this.master)
     this.master.connect(this.ctx.destination)
   }
 
-  /** Must be called from a user gesture or the context stays suspended. */
+  /**
+   * Must be called from a user gesture or the context stays suspended.
+   * An OfflineAudioContext has no running state, so this is a no-op there.
+   */
   async resume() {
+    if (this.offline) return
     if (this.ctx.state !== 'running') await this.ctx.resume()
   }
 
@@ -83,9 +98,16 @@ export class AudioEngine {
     shimmerGain.gain.value = 0.18
 
     const peak = 0.26 * Math.min(1, Math.max(0.2, velocity))
+    // Same shape a real struck bell has: a fast strike decay, then a long ring
+    // down to an audible floor, then a short release to silence. Ramping
+    // straight to 0.0001 across `duration` spread a 68dB fall evenly, so a
+    // note billed as 1.6s was 20dB down by 0.47s and the rest was inaudible.
+    const strike = Math.min(0.18, duration * 0.12)
     env.gain.setValueAtTime(0.0001, t)
     env.gain.exponentialRampToValueAtTime(peak, t + 0.008)
-    env.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    env.gain.exponentialRampToValueAtTime(peak * 0.38, t + strike)
+    env.gain.exponentialRampToValueAtTime(peak * 0.04, t + duration)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.3)
 
     body.connect(filter)
     shimmer.connect(shimmerGain).connect(filter)
@@ -95,14 +117,14 @@ export class AudioEngine {
 
     body.start(t)
     shimmer.start(t)
-    body.stop(t + duration + 0.05)
-    shimmer.stop(t + duration + 0.05)
+    body.stop(t + duration + 0.34)
+    shimmer.stop(t + duration + 0.34)
 
     const voice = {
       startedAt: t,
       stop: (when2) => {
         try {
-          env.gain.cancelScheduledValues(when2)
+          cancelFrom(env.gain, when2)
           env.gain.setValueAtTime(Math.max(env.gain.value, 0.0001), when2)
           env.gain.exponentialRampToValueAtTime(0.0001, when2 + 0.06)
           body.stop(when2 + 0.08)
@@ -143,11 +165,23 @@ export class AudioEngine {
     osc.stop(t + 0.55)
   }
 
+  /**
+   * Undo a previous fadeOut. Needed when a session is restarted from the pause
+   * screen after the timer already began winding down, otherwise the new
+   * session starts silent.
+   */
+  resetVolume(level = this.level) {
+    const t = this.ctx.currentTime
+    cancelFrom(this.master.gain, t)
+    this.master.gain.setValueAtTime(level, t)
+  }
+
   /** Gentle wind-down when the timer expires, rather than an abrupt cut. */
   fadeOut(seconds = 4) {
     const t = this.ctx.currentTime
-    this.master.gain.cancelScheduledValues(t)
-    this.master.gain.setValueAtTime(this.master.gain.value, t)
+    // cancelAndHoldAtTime pins it where it is, so this needs no reading of
+    // .value — which reports the node default until automation starts.
+    cancelFrom(this.master.gain, t)
     this.master.gain.linearRampToValueAtTime(0.0001, t + seconds)
   }
 

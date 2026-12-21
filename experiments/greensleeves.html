@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Greensleeves audition</title>
+    <link rel="stylesheet" href="../src/styles.css" />
+    <style>
+      body { overflow: auto; display: grid; place-items: center; min-height: 100%; padding: 32px; }
+      .panel { width: min(640px, 100%); text-align: left; }
+      .row { display: flex; align-items: baseline; gap: 14px; margin: 20px 0 0;
+             padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px; background: #1b2230; }
+      .row b { font-size: 32px; font-weight: 800; color: var(--accent); min-width: 66px; }
+      .row span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+      .bar { height: 8px; margin: 14px 0 0; border-radius: 99px; background: #1b2230; overflow: hidden; }
+      .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .12s linear; }
+      .state { margin: 10px 0 0; font-size: 12px; color: #6b7689; }
+      .state.live { color: #49d17a; }
+      .listen { margin: 20px 0 0; padding: 16px 18px; border-left: 3px solid var(--accent);
+                background: #191f2b; border-radius: 0 10px 10px 0; }
+      .listen p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; color: #c6cfdd; }
+      .listen p:last-child { margin: 0; }
+
+      /* Drawbars, so the build is visible as well as audible. */
+      .stops { display: grid; gap: 5px; margin: 16px 0 4px; }
+      .stop { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 10px; }
+      .stop span { font-size: 10.5px; letter-spacing: .04em; color: #6f7b90;
+                   text-transform: uppercase; text-align: right; }
+      .stop i { display: block; height: 7px; border-radius: 4px; background: #1d2432; overflow: hidden; }
+      .stop i b { display: block; height: 100%; width: 0; border-radius: 4px;
+                  background: linear-gradient(90deg, #2f6f4e, #49d17a);
+                  transition: width .12s linear; }
+      .stop.sub i b { background: linear-gradient(90deg, #7a4a12, #ffb020); }
+      .swell { display: flex; justify-content: space-between; font-size: 11px;
+               color: #6f7b90; margin-top: 10px; }
+    </style>
+  </head>
+  <body class="idle">
+    <div class="panel">
+      <h1 class="logo">greensleeves<span>.</span></h1>
+      <p class="tagline">
+        An audition, not part of the app. One key plays the next note of the
+        tune; a handful at once plays it as a chord — and the harder you play,
+        the more of the organ comes out behind it.
+      </p>
+
+      <button id="go" class="go">Start</button>
+
+      <fieldset class="group" style="margin-top: 20px;">
+        <legend>What the keys do</legend>
+        <div class="choices" id="mode-choices">
+          <button class="choice" data-mode="press" aria-pressed="true">
+            <strong>Play the song</strong><span>Any key plays the next note of the tune</span>
+          </button>
+          <button class="choice" data-mode="free" aria-pressed="false">
+            <strong>Free play</strong><span>Keys improvise; the melody runs on its own</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="row"><b id="chord">—</b><span id="hint-text">Press Start, then mash.</span></div>
+      <div class="bar"><i id="progress"></i></div>
+
+      <div class="stops" id="stops"></div>
+      <div class="swell"><span id="swell-label">swell —</span><span id="state" class="state">waiting</span></div>
+
+      <div class="listen">
+        <p><strong>Keep going and it grows:</strong> every press draws another
+          organ stop out, and it holds — the bed never restrikes, and a pause
+          to think does not fall silent. Stop for good and it fades away
+          entirely about thirteen seconds after the last key, because a hum
+          that outlives the child is just something to be annoyed by. Any key
+          brings it straight back. The amber bar is the 16-foot sub an octave
+          below the chord: that one is the weight, and a palm slam is what
+          reaches it.</p>
+        <p><strong>Poke versus slap:</strong> one finger gives one note. Put
+          your whole hand down and the same note arrives as a chord. The size
+          of the gesture is the size of the sound — which is the gesture a
+          toddler actually makes.</p>
+        <p><strong>Play the song:</strong> every key plays the next note of
+          Greensleeves, so you cannot play it wrong. The melody advances at
+          most five notes a second; the spare presses become harmony rather
+          than being thrown away.</p>
+        <p><strong>Free play:</strong> the earlier behaviour. The melody runs
+          by itself while your keys improvise over it, always in the current
+          chord. Consonant, but the keys are not playing the song — which is
+          what made it feel random.</p>
+      </div>
+    </div>
+
+    <script type="module">
+      import { AudioEngine } from '../src/audio/engine.js'
+      import { resolveKey } from '../src/input/keys.js'
+      import { midiToFreq } from '../src/audio/scales.js'
+      import { SongPlayer } from '../src/music/player.js'
+      import { pitchInChord } from '../src/music/pitch.js'
+      import { greensleeves } from '../src/music/songs/greensleeves.js'
+      import { RANKS, rankLevel } from '../src/music/organ.js'
+
+      const $ = (s) => document.querySelector(s)
+
+      $('#stops').innerHTML = RANKS.map((r, i) =>
+        `<div class="stop${r.octave === -1 ? ' sub' : ''}"><span>${r.label}</span><i><b data-rank="${i}"></b></i></div>`
+      ).join('')
+      const bars = [...document.querySelectorAll('.stop b')]
+      let engine = null
+      let player = null
+      let ticker = null
+      let mode = 'press'
+
+      function frame() {
+        const now = engine.ctx.currentTime
+        player.update(now)
+        $('#chord').textContent = player.chordNow()
+        $('#progress').style.width = `${(player.progress * 100).toFixed(1)}%`
+        RANKS.forEach((r, i) => { bars[i].style.width = `${rankLevel(r, player.swell) * 100}%` })
+        $('#swell-label').textContent = `swell ${player.swell.toFixed(2)} \u00b7 ${player.organ.rankCount} of ${RANKS.length} stops`
+        const live = player.isEngaged(now)
+        $('#state').textContent = player.idle
+          ? 'resting'
+          : player.finished ? 'finished' : live ? 'playing' : 'waiting for you'
+        $('#state').className = live ? 'state live' : 'state'
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (!player || e.metaKey || e.ctrlKey || e.altKey) return
+        const k = resolveKey(e)
+        if (!k) return
+        e.preventDefault()
+
+        const now = engine.ctx.currentTime
+        player.press(now)
+
+        // In Play-the-song the press IS the melody note, so adding a second
+        // voice on top would just muddy it. In Free play the keys are the
+        // child's own part, pitched into the current chord.
+        if (mode === 'free') {
+          engine.playFreq(midiToFreq(pitchInChord(k.noteIndex, player.chordNow())), 0.85)
+        }
+      })
+
+      $('#mode-choices').addEventListener('click', (e) => {
+        const btn = e.target.closest('.choice')
+        if (!btn) return
+        document.querySelectorAll('#mode-choices .choice')
+          .forEach((b) => b.setAttribute('aria-pressed', 'false'))
+        btn.setAttribute('aria-pressed', 'true')
+        mode = btn.dataset.mode
+        if (engine) restart()
+      })
+
+      function restart() {
+        player = new SongPlayer(engine, greensleeves, {
+          mode: mode === 'press' ? 'press' : 'time',
+        })
+        player.reset(engine.ctx.currentTime)
+        player.onFinish = () => engine.fanfare(8, 7)
+      }
+
+      $('#go').addEventListener('click', async () => {
+        if (engine) {
+          clearInterval(ticker)
+          engine.ctx.close()
+          engine = null
+          player = null
+          $('#go').textContent = 'Start'
+          $('#state').textContent = 'stopped'
+          return
+        }
+        engine = new AudioEngine()
+        await engine.resume()
+        restart()
+        ticker = setInterval(frame, 25)
+        $('#go').textContent = 'Stop'
+        $('#hint-text').textContent = 'Keep playing \u2014 it builds.'
+      })
+
+      window.addEventListener('error', (e) => { document.title = 'error: ' + e.message })
+      document.title = 'greensleeves-ok'
+    </script>
+  </body>
+</html>

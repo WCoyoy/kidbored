@@ -25,7 +25,7 @@ Then open <http://localhost:8000>. (It must be served over http, not opened as a
 ./tests/run.sh          # headless, exits non-zero on failure
 ```
 
-82 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
+195 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
 
 1. `tests/check-static.py` — a sub-second pass with no browser, verifying that
    every import resolves to a real export, that relative specifiers keep their
@@ -37,6 +37,22 @@ Then open <http://localhost:8000>. (It must be served over http, not opened as a
 Point it at another browser with `CHROME=/path/to/chrome ./tests/run.sh`, or
 add flags with `CHROME_FLAGS="--no-sandbox" ./tests/run.sh` for containers.
 CI (`.github/workflows/ci.yml`) runs exactly the same script on every push.
+
+### Why the runner works the way it does
+
+`tests/runner.py` serves the repo, launches Chrome, and waits for the page to
+**POST its results back**. That is more machinery than dumping the DOM, and the
+reason is specific: `--virtual-time-budget` starves `OfflineAudioContext`. The
+first `startRendering()` resolves and every later one hangs forever, so audio
+could not be tested at all. The suite therefore runs in real time.
+
+### Testing audio
+
+`AudioEngine` takes an optional context, so tests hand it an
+`OfflineAudioContext`, render, and measure actual samples — pitch via YIN
+(plain autocorrelation locked onto the bell's octave partial and would have let
+a transposed scale pass), loudness via RMS, brightness via zero-crossing rate
+for sounds like the spacebar thump, which glides and has no stable pitch.
 
 You can also just open <http://localhost:8000/tests/> in a browser to watch them
 run.
@@ -55,6 +71,8 @@ What's covered, in rough order of how much it matters:
 | `keys.test.js` | Auto-repeat, bare modifiers and modifier combos produce nothing. x rises left→right, y rises top→bottom, pitch never falls rightward, the number row outranks the Z row. Unmapped keys stay deterministic and on screen. |
 | `stage.test.js` | The particle pool is hard-bounded at 1400 under 20,000 spawns, slots don't leak state when recycled, physics ages and retires particles, the keep layer survives a resize. |
 | `modes.test.js` | Toddler celebrates once per 40 presses; preschool never repeats a target, and **a wrong letter is never punished** — no score change, no fanfare, but still a note and still spoken. |
+| `organ.test.js` | Drawbar thresholds and ordering; a slap builds more than the same keys poked separately; the bed glides between chords instead of restarting; swell recedes to a floor during play and the whole bed fades out once nobody is playing; and, measured in the render, playing hard puts 20x the energy at 55Hz. |
+| `sustain.test.js` | How long a sound stays audible — the property that pitch and loudness tests miss entirely. A note holds across its written length, rings past it, and still stops; a slow poker hears no silence; the pad dies before its bar; ringing voices are capped and faded rather than cut. |
 | `shell.test.js` | `engage()` degrades gracefully when every lock is refused; hold-to-unlock fires on a sustained hold, and *doesn't* on a tap, a slide-off, or twenty mashed presses. |
 
 The cancel tests assert the progress ring was genuinely filling before they
@@ -66,12 +84,20 @@ cancel it, so they can't pass just because the hold never started.
 | --- | --- |
 | `src/input/keys.js` | Maps a physical key to a screen position *and* a scale degree. Left key → left of screen → low note. This spatial honesty is the one thing a pre-verbal kid can actually learn here. |
 | `src/audio/scales.js` | C major pentatonic. No two notes clash, so mashing twelve keys still sounds deliberate. |
-| `src/audio/engine.js` | Synthesised bell voices, capped at 14 with oldest-stolen, compressed. No audio files. |
+| `src/audio/engine.js` | Synthesised bell voices, capped at 14 with oldest-stolen, compressed. No audio files. Strike → ring → release, so a note billed as 1.6s is audible for 1.5s of it. |
+| `src/music/organ.js` | A drawbar organ bed. Seven ranks, drawn out by press density; continuous oscillators that glide between chords and never retrigger, so a hundred presses a second move seven gain values instead of spawning a hundred voices. |
+| `src/audio/param.js` | `cancelFrom`: stops an AudioParam's automation while keeping where it got to. `cancelScheduledValues` removes the whole ramp, elapsed part included, which live is invisible but offline erases a fade retroactively. |
 | `src/audio/backing.js` | Lookahead-scheduled backing track. Pad / bass / arpeggio / shaker unlock at 4 / 18 / 42 / 75 presses. |
 | `src/render/stage.js` | Two canvases: `keep` (never cleared, the accretion) and the frame buffer. 1400 pooled particles. |
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
 | `src/shell/lock.js` | Fullscreen + keyboard lock + pointer lock, all feature-detected. |
+| `src/music/pitch.js` | Resolves a key's scale degree into the chord currently sounding. Key → degree never changes, so left stays low and right stays high; only degree → pitch moves. |
+| `src/music/press-playhead.js` | **Default.** Any key plays the next melody note, so the child plays the tune and cannot play it wrong. Rate limited to ~5 notes/sec, without which a mashing toddler tears through 200 notes in 20 seconds of blur. Keys landing together thicken that note into a chord instead of advancing — a poke is a note, a palm slap is a chord. |
+| `src/music/playhead.js` | The alternative: time-gated. The melody runs at real tempo while they press and holds when they stop. Keeps the written rhythm, but the keys improvise alongside the tune rather than playing it. |
+| `src/music/player.js` | Binds song + playhead + engine, in either mode. The melody waits for them; the pad keeps breathing, because for a toddler silence reads as "I broke it". |
+| `src/music/song.js` | Song format and validator. |
+| `src/music/songs/` | Songs as data. |
 
 ## What the lock can and cannot do
 
@@ -88,6 +114,31 @@ escape hatch. The result is *toddler-resistant*, not toddler-proof.
 
 Pointer lock, not screen dimming, is what keeps the mouse from wandering onto a
 second monitor — it's more reliable and works in every browser.
+
+## Adding a song
+
+Songs are data. Drop a file in `src/music/songs/`:
+
+```js
+export const mySong = {
+  id: 'my-song', title: 'My Song', key: 'Am',
+  eighth: 0.28,          // seconds per eighth note
+  meter: 6,              // eighths per bar
+  scale: [0, 2, 4, 5, 7, 8, 9, 11],   // pitch classes the melody may use
+  sections: {
+    A: { pickup: 1, chords: ['Am', 'G'], melody: [[69, 1], [72, 2], /* ... */] },
+  },
+  form: ['A', 'A'],      // play order; the song's length is this one line
+}
+```
+
+`validateSong()` rejects bars that do not add up, unknown chords, notes off the
+piano or outside the declared scale, and a form naming a section that does not
+exist. Add the song to the validation test and a bad transcription fails CI
+instead of limping in front of a four-year-old.
+
+Chords available to `chords:` are in `src/music/chords.js`. Each one carries a
+pentatonic that mashed keys resolve into, chosen so no two of its notes clash.
 
 ## Truly locking it down (parent setup)
 
