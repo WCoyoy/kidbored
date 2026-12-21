@@ -19,7 +19,7 @@ function stubEngine() {
   return { ctx, destinationPair: [dry, wet] }
 }
 
-const player = (over = {}) => new SongPlayer(stubEngine(), greensleeves, { pad: 0, ...over })
+const player = (over = {}) => new SongPlayer(stubEngine(), greensleeves, { organ: 0, ...over })
 
 suite('press playhead — one note per press', () => {
   const make = (over = {}) => new PressPlayhead({ noteCount: 10, maxNotesPerSecond: 5, ...over })
@@ -128,14 +128,16 @@ suite('song player — press mode', () => {
     assert.equal(p.chordNow(), expected)
   })
 
-  test('the harmony still breathes while they think', () => {
-    const p = player({ pad: 0.045 })
+  test('the harmony still sounds while they think', () => {
+    const p = player({ organ: 1 })
     for (let i = 0; i < 12; i++) p.press(i * 0.3)
-    const before = p.padsPlayed
 
     let t = 12 * 0.3
     for (; t < 30; t += 0.1) p.update(t)
-    assert.gt(p.padsPlayed, before, 'the chord went silent when they paused')
+    // Thirty seconds of nothing: the organ has receded to its floor but is
+    // still there. Silence would read to a toddler as having broken it.
+    assert.gt(p.organ.drawn, 0, 'the harmony went silent when they paused')
+    assert.close(p.swell, p.swellFloor, 0.02, 'the swell did not settle on its floor')
     assert.equal(p.noteCursor, 12, 'the melody carried on without them')
   })
 
@@ -165,7 +167,7 @@ suite('rendered audio — the child really is playing the tune', () => {
   test('three presses sound the first three melody notes', async () => {
     const expected = TIMELINE.notes.slice(0, 3).map((n) => midiToFreq(n.midi))
     const data = await render(2, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0, sparkle: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       p.press(0)
       p.press(0.5)
       p.press(1.0)
@@ -277,11 +279,11 @@ suite('a poke is a note, a slap is a chord', () => {
 suite('rendered audio — a slap really is bigger than a poke', () => {
   test('five keys together render more sound than one', async () => {
     const poke = await render(1.2, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       p.press(0)
     })
     const palm = await render(1.2, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       for (let i = 0; i < 5; i++) p.press(i * 0.004)
     })
     assert.gt(rms(palm), rms(poke) * 1.3,
@@ -292,7 +294,7 @@ suite('rendered audio — a slap really is bigger than a poke', () => {
   // sounding, a pitch tracker cannot tell us this, but Goertzel can.
   test('the melody is still clearly present inside a slap', async () => {
     const data = await render(1.2, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       for (let i = 0; i < 4; i++) p.press(i * 0.004)
     })
 
@@ -307,7 +309,7 @@ suite('rendered audio — a slap really is bigger than a poke', () => {
 
   test('every harmony voice is audible in the mix too', async () => {
     const data = await render(1.2, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       for (let i = 0; i < 3; i++) p.press(i * 0.004)
     })
     for (const midi of chordTonesBelow(TIMELINE.notes[0].midi, 'Am', 2)) {

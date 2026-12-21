@@ -20,6 +20,19 @@
                 background: #191f2b; border-radius: 0 10px 10px 0; }
       .listen p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; color: #c6cfdd; }
       .listen p:last-child { margin: 0; }
+
+      /* Drawbars, so the build is visible as well as audible. */
+      .stops { display: grid; gap: 5px; margin: 16px 0 4px; }
+      .stop { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 10px; }
+      .stop span { font-size: 10.5px; letter-spacing: .04em; color: #6f7b90;
+                   text-transform: uppercase; text-align: right; }
+      .stop i { display: block; height: 7px; border-radius: 4px; background: #1d2432; overflow: hidden; }
+      .stop i b { display: block; height: 100%; width: 0; border-radius: 4px;
+                  background: linear-gradient(90deg, #2f6f4e, #49d17a);
+                  transition: width .12s linear; }
+      .stop.sub i b { background: linear-gradient(90deg, #7a4a12, #ffb020); }
+      .swell { display: flex; justify-content: space-between; font-size: 11px;
+               color: #6f7b90; margin-top: 10px; }
     </style>
   </head>
   <body class="idle">
@@ -27,7 +40,8 @@
       <h1 class="logo">greensleeves<span>.</span></h1>
       <p class="tagline">
         An audition, not part of the app. One key plays the next note of the
-        tune; a handful at once plays it as a chord.
+        tune; a handful at once plays it as a chord — and the harder you play,
+        the more of the organ comes out behind it.
       </p>
 
       <button id="go" class="go">Start</button>
@@ -46,9 +60,17 @@
 
       <div class="row"><b id="chord">—</b><span id="hint-text">Press Start, then mash.</span></div>
       <div class="bar"><i id="progress"></i></div>
-      <p class="state" id="state">waiting</p>
+
+      <div class="stops" id="stops"></div>
+      <div class="swell"><span id="swell-label">swell —</span><span id="state" class="state">waiting</span></div>
 
       <div class="listen">
+        <p><strong>Keep going and it grows:</strong> every press draws another
+          organ stop out, and it holds — the bed never restrikes and never
+          stops. Stop playing and it recedes to a quiet root and fifth over
+          about ten seconds, so building it back up means something. The amber
+          bar is the 16-foot sub an octave below the chord: that one is the
+          weight, and a palm slam is what reaches it.</p>
         <p><strong>Poke versus slap:</strong> one finger gives one note. Put
           your whole hand down and the same note arrives as a chord. The size
           of the gesture is the size of the sound — which is the gesture a
@@ -71,8 +93,14 @@
       import { SongPlayer } from '../src/music/player.js'
       import { pitchInChord } from '../src/music/pitch.js'
       import { greensleeves } from '../src/music/songs/greensleeves.js'
+      import { RANKS, rankLevel } from '../src/music/organ.js'
 
       const $ = (s) => document.querySelector(s)
+
+      $('#stops').innerHTML = RANKS.map((r, i) =>
+        `<div class="stop${r.octave === -1 ? ' sub' : ''}"><span>${r.label}</span><i><b data-rank="${i}"></b></i></div>`
+      ).join('')
+      const bars = [...document.querySelectorAll('.stop b')]
       let engine = null
       let player = null
       let ticker = null
@@ -83,6 +111,8 @@
         player.update(now)
         $('#chord').textContent = player.chordNow()
         $('#progress').style.width = `${(player.progress * 100).toFixed(1)}%`
+        RANKS.forEach((r, i) => { bars[i].style.width = `${rankLevel(r, player.swell) * 100}%` })
+        $('#swell-label').textContent = `swell ${player.swell.toFixed(2)} \u00b7 ${player.organ.rankCount} of ${RANKS.length} stops`
         const live = player.isEngaged(now)
         $('#state').textContent = player.finished
           ? 'finished'
@@ -140,7 +170,7 @@
         restart()
         ticker = setInterval(frame, 25)
         $('#go').textContent = 'Stop'
-        $('#hint-text').textContent = 'One key, one note. A whole hand, a chord.'
+        $('#hint-text').textContent = 'Keep playing \u2014 it builds.'
       })
 
       window.addEventListener('error', (e) => { document.title = 'error: ' + e.message })
