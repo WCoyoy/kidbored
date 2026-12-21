@@ -127,3 +127,36 @@ export function energyAt(data, freq, { sampleRate = SAMPLE_RATE, from = 0.02, le
 export function cents(a, b) {
   return Math.abs(1200 * Math.log2(a / b))
 }
+
+/**
+ * RMS in fixed-width slices, as decibels below the loudest slice.
+ *
+ * Added because 195 tests all passed against an envelope that made every note
+ * inaudible a fifth of the way through its written length. Pitch and relative
+ * loudness were measured; how long a note stays audible was not, so the one
+ * defect a listener catches in a second was invisible to the whole suite.
+ */
+export function envelope(data, { slice = 0.02, sampleRate = SAMPLE_RATE } = {}) {
+  const step = Math.max(1, Math.floor(slice * sampleRate))
+  const slices = []
+  for (let i = 0; i + step <= data.length; i += step) slices.push(rms(data, i, i + step))
+  const top = Math.max(...slices)
+  return {
+    slices,
+    top,
+    peakAt: slices.indexOf(top) * slice,
+    /** Level at time t, in dB relative to this sound's own peak. */
+    dbAt(t) {
+      const i = Math.floor(t / slice)
+      if (i < 0 || i >= slices.length) return -99
+      return top > 0 ? 20 * Math.log10(Math.max(slices[i], 1e-9) / top) : -99
+    },
+    /** When it first falls below `db` relative to peak, searching after the peak. */
+    fallsTo(db) {
+      const frac = Math.pow(10, db / 20)
+      const from = slices.indexOf(top)
+      const i = slices.findIndex((v, j) => j >= from && v / top < frac)
+      return i < 0 ? Infinity : i * slice
+    },
+  }
+}

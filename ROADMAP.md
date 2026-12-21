@@ -149,6 +149,39 @@ means deciding which age mode gets which music behaviour — the proposal on the
 table is toddler to Play-the-song and preschool to free play, so the parent
 makes one fewer choice.
 
+## Settled
+
+### Envelopes need a sustain stage (2026-12-21)
+
+Reported by ear as "the notes sound kind of muted after pressing", and the
+measurement was worse than the description: every voice ramped from peak
+straight to silence across its written length, a ~65dB fall spread evenly, so
+it lost about 5dB per 10% of the note. An eighth note was 20dB down by 0.14s
+and silent by 0.34s against a written 0.27s. Notes were clicks; written
+duration was fiction. `engine.playFreq` had the same shape — a 1.6s bell was
+inaudible by 0.47s.
+
+Now attack → decay → plateau → release, with the plateau drifting down slightly
+so it reads as struck rather than switched on. Melody notes add their release
+*after* the written length, so they ring on like a piano string; the pad treats
+the written length as its total, because it has to step with the chords rather
+than smear across them.
+
+Two consequences worth remembering:
+
+- Notes overlap now, so ringing voices are capped (12) and a stolen voice is
+  faded over 70ms. Uncapped, the compressor pulls the whole mix down fighting
+  48 oscillators — measured quieter *and* muddier than the capped version.
+- Press mode rings for 1.5s because the child sets the pace and silence reads
+  as "I broke it". Time mode caps it at 0.7s, because at the written tempo a
+  1.5s tail leaves six notes sounding at once.
+
+**The lesson is about the tests, not the audio.** 195 tests passed against this.
+Every audio test measured pitch and relative loudness; nothing measured how
+long a sound lasts, so a defect a listener catches in one second was invisible
+to the whole suite. `tests/sustain.test.js` and the `envelope()` helper exist to
+close that specific blind spot.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state
@@ -164,6 +197,8 @@ makes one fewer choice.
   progress are one number and finishing the song finishes the picture?
 - Melody and mashed keys are two musical voices and can muddy each other.
   Ducking the mash voices slightly under melody notes is untried.
+- The ring cap is 12 and the release 1.5s, both picked from measurements rather
+  than listening. They are the first two numbers to tune by ear.
 - The timer's four-second fade can land mid-phrase. Ending on a bar line would
   be tidier.
 - Nobody has heard the Greensleeves transcription. The tests prove it is
