@@ -1,5 +1,6 @@
 import { voiceChord } from './pitch.js'
 import { midiToFreq } from '../audio/scales.js'
+import { cancelFrom } from '../audio/param.js'
 
 /**
  * A drawbar organ bed that grows with how hard the keyboard is being played.
@@ -58,6 +59,7 @@ export class Organ {
     this.swell = 0
     this.chordName = null
     this.voices = []
+    this.fade = null
   }
 
   start(when = 0) {
@@ -75,6 +77,7 @@ export class Organ {
 
     this.out = ctx.createGain()
     this.out.gain.value = this.level
+    this.fade = null
     this.tone.connect(this.out)
     this.out.connect(dry)
     // Only a hint of reverb: a wet organ bed turns into fog under the melody.
@@ -109,7 +112,7 @@ export class Organ {
       const freq = midiToFreq(midi)
       // Track the last value in JS: AudioParam.value reports the node default
       // until automation starts, so it cannot be used to anchor a ramp.
-      v.osc.frequency.cancelScheduledValues(when)
+      cancelFrom(v.osc.frequency, when)
       v.osc.frequency.setValueAtTime(v.freq, when)
       v.osc.frequency.exponentialRampToValueAtTime(freq, when + this.glide)
       v.freq = freq
@@ -124,11 +127,49 @@ export class Organ {
     for (const v of this.voices) {
       const target = rankLevel(v.rank, next) * v.rank.gain
       if (Math.abs(target - v.level) < 0.0005) continue
-      v.gain.gain.cancelScheduledValues(when)
+      cancelFrom(v.gain.gain, when)
       v.gain.gain.setValueAtTime(v.level, when)
       v.gain.gain.linearRampToValueAtTime(target, when + this.swellTime)
       v.level = target
     }
+  }
+
+  /**
+   * Fade the whole bed in or out, as a fraction of its normal level.
+   *
+   * The bed holds through a pause because to a toddler sound stopping reads as
+   * having broken it. That argument covers a few seconds of hesitation; it
+   * does not cover a room nobody is in. Left alone the root and fifth hummed
+   * on forever, which is merely annoying. So after a long enough silence the
+   * whole thing fades away, and comes back on the next key.
+   *
+   * The oscillators keep running at zero. Seven of them cost nothing, and
+   * keeping them means a key pressed halfway through the fade-out brings the
+   * sound straight back rather than restarting it.
+   */
+  setLevel(fraction, when = 0, seconds = 0.15) {
+    if (!this.started) return
+    const target = this.level * Math.min(1, Math.max(0, fraction))
+    const from = this.levelAt(when)
+    if (Math.abs(target - from) < 1e-6) return
+    cancelFrom(this.out.gain, when)
+    this.out.gain.setValueAtTime(from, when)
+    this.out.gain.linearRampToValueAtTime(target, when + Math.max(seconds, 0.001))
+    this.fade = { from, to: target, start: when, end: when + Math.max(seconds, 0.001) }
+  }
+
+  /**
+   * Where the fade has actually got to. Tracked rather than read off
+   * AudioParam.value, which reports the node's default until automation
+   * begins: anchoring a ramp on it is how a voice once got slammed to full
+   * volume on its way to silence.
+   */
+  levelAt(now) {
+    const f = this.fade
+    if (!f) return this.level
+    if (now <= f.start) return f.from
+    if (now >= f.end) return f.to
+    return f.from + (f.to - f.from) * ((now - f.start) / (f.end - f.start))
   }
 
   /** Sum of the rank gains currently drawn out. For tests and the UI meter. */
@@ -144,7 +185,7 @@ export class Organ {
     if (!this.started) return
     this.started = false
     for (const v of this.voices) {
-      v.gain.gain.cancelScheduledValues(when)
+      cancelFrom(v.gain.gain, when)
       v.gain.gain.setValueAtTime(v.level, when)
       v.gain.gain.linearRampToValueAtTime(0, when + 0.25)
       try {

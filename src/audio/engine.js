@@ -1,4 +1,5 @@
 import { freqForIndex, arpeggio, midiToFreq } from './scales.js'
+import { cancelFrom } from './param.js'
 
 const MAX_VOICES = 14
 
@@ -123,7 +124,7 @@ export class AudioEngine {
       startedAt: t,
       stop: (when2) => {
         try {
-          env.gain.cancelScheduledValues(when2)
+          cancelFrom(env.gain, when2)
           env.gain.setValueAtTime(Math.max(env.gain.value, 0.0001), when2)
           env.gain.exponentialRampToValueAtTime(0.0001, when2 + 0.06)
           body.stop(when2 + 0.08)
@@ -171,15 +172,16 @@ export class AudioEngine {
    */
   resetVolume(level = this.level) {
     const t = this.ctx.currentTime
-    this.master.gain.cancelScheduledValues(t)
+    cancelFrom(this.master.gain, t)
     this.master.gain.setValueAtTime(level, t)
   }
 
   /** Gentle wind-down when the timer expires, rather than an abrupt cut. */
   fadeOut(seconds = 4) {
     const t = this.ctx.currentTime
-    this.master.gain.cancelScheduledValues(t)
-    this.master.gain.setValueAtTime(this.master.gain.value, t)
+    // cancelAndHoldAtTime pins it where it is, so this needs no reading of
+    // .value — which reports the node default until automation starts.
+    cancelFrom(this.master.gain, t)
     this.master.gain.linearRampToValueAtTime(0.0001, t + seconds)
   }
 

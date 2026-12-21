@@ -3,6 +3,7 @@ import { Playhead } from './playhead.js'
 import { PressPlayhead, DEFAULT_NOTES_PER_SECOND } from './press-playhead.js'
 import { chordTonesBelow } from './pitch.js'
 import { Organ } from './organ.js'
+import { cancelFrom } from '../audio/param.js'
 import { midiToFreq } from '../audio/scales.js'
 
 /**
@@ -61,6 +62,8 @@ export class SongPlayer {
     swellTau = 6,
     gestureWindow = 0.05,
     gestureBoost = 0.5,
+    idleAfter = 8,
+    idleFade = 5,
   } = {}) {
     this.engine = engine
     this.song = song
@@ -79,6 +82,8 @@ export class SongPlayer {
     this.swellTau = swellTau
     this.gestureWindow = gestureWindow
     this.gestureBoost = gestureBoost
+    this.idleAfter = idleAfter
+    this.idleFade = idleFade
     this.maxRinging = maxRinging
     this.ringing = []
     this.timeline = buildTimeline(song)
@@ -107,7 +112,9 @@ export class SongPlayer {
     this.lastSwellAt = now
     this.gestureSize = 0
     this.lastGestureAt = -Infinity
+    this.idle = false
     this.organ.setSwell(0, now)
+    this.organ.setLevel(1, now, 0.001)
   }
 
   /** Position in eighths, for working out which chord is sounding. */
@@ -238,10 +245,38 @@ export class SongPlayer {
   decaySwell(now) {
     const dt = Math.max(0, now - this.lastSwellAt)
     this.lastSwellAt = now
-    if (dt === 0 || this.swell <= 0) return
-    const floor = this.started ? this.swellFloor : 0
-    this.swell = floor + (this.swell - floor) * Math.exp(-dt / this.swellTau)
-    this.organ.setSwell(this.swell, now)
+    if (dt > 0 && this.swell > 0) {
+      const floor = this.started ? this.swellFloor : 0
+      this.swell = floor + (this.swell - floor) * Math.exp(-dt / this.swellTau)
+      this.organ.setSwell(this.swell, now)
+    }
+    this.followIdle(now)
+  }
+
+  /**
+   * Fade the bed away once nobody has played for a while, and bring it back on
+   * the next key.
+   *
+   * The floor exists so a pause does not fall silent — to a toddler, silence
+   * reads as having broken it. That holds for a few seconds of hesitation, not
+   * for a room nobody is in, where a root and fifth humming on indefinitely is
+   * just something to be irritated by. So the floor is a floor for *recent
+   * play*, and below that the whole bed goes.
+   */
+  followIdle(now) {
+    if (!this.started) return
+    const idle = now - this.lastPressAt > this.idleAfter
+    if (idle === this.idle) return
+    this.idle = idle
+    // Out slowly so it is a departure rather than a cut; back quickly, because
+    // a key should feel like it did something immediately.
+    this.organ.setLevel(idle ? 0 : 1, now, idle ? this.idleFade : 0.12)
+  }
+
+  /** Hush everything now: for a pause screen, where no update loop is running. */
+  silence(now) {
+    this.organ.setLevel(0, now, 0.4)
+    this.idle = true
   }
 
   /**
@@ -339,7 +374,7 @@ export class SongPlayer {
   /** Fade a stolen voice out over 70ms rather than cutting it, which clicks. */
   damp(voice, now) {
     try {
-      voice.env.gain.cancelScheduledValues(now)
+      cancelFrom(voice.env.gain, now)
       voice.env.gain.setValueAtTime(levelAt(voice.curve, now), now)
       voice.env.gain.exponentialRampToValueAtTime(0.0001, now + 0.07)
       voice.osc.stop(now + 0.09)
