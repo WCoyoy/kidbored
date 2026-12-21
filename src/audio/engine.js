@@ -97,9 +97,16 @@ export class AudioEngine {
     shimmerGain.gain.value = 0.18
 
     const peak = 0.26 * Math.min(1, Math.max(0.2, velocity))
+    // Same shape a real struck bell has: a fast strike decay, then a long ring
+    // down to an audible floor, then a short release to silence. Ramping
+    // straight to 0.0001 across `duration` spread a 68dB fall evenly, so a
+    // note billed as 1.6s was 20dB down by 0.47s and the rest was inaudible.
+    const strike = Math.min(0.18, duration * 0.12)
     env.gain.setValueAtTime(0.0001, t)
     env.gain.exponentialRampToValueAtTime(peak, t + 0.008)
-    env.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    env.gain.exponentialRampToValueAtTime(peak * 0.38, t + strike)
+    env.gain.exponentialRampToValueAtTime(peak * 0.04, t + duration)
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.3)
 
     body.connect(filter)
     shimmer.connect(shimmerGain).connect(filter)
@@ -109,8 +116,8 @@ export class AudioEngine {
 
     body.start(t)
     shimmer.start(t)
-    body.stop(t + duration + 0.05)
-    shimmer.stop(t + duration + 0.05)
+    body.stop(t + duration + 0.34)
+    shimmer.stop(t + duration + 0.34)
 
     const voice = {
       startedAt: t,
