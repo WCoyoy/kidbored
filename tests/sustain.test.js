@@ -18,7 +18,7 @@ const BAR = greensleeves.meter * greensleeves.eighth
  */
 suite('sustain — a note has to stay audible', () => {
   const oneNote = () => render(3.0, (e) => {
-    const p = new SongPlayer(e, greensleeves, { pad: 0, chordVoice: 0 })
+    const p = new SongPlayer(e, greensleeves, { organ: 0, chordVoice: 0 })
     p.press(0)
   })
 
@@ -55,7 +55,7 @@ suite('sustain — a note has to stay audible', () => {
 
     const ring = async (index) => {
       const data = await render(4.0, (e) => {
-        const p = new SongPlayer(e, greensleeves, { pad: 0, chordVoice: 0 })
+        const p = new SongPlayer(e, greensleeves, { organ: 0, chordVoice: 0 })
         // Walk to the note we want without letting earlier notes ring into it.
         for (let i = 0; i <= index; i++) p.press(i * 0.25)
       })
@@ -74,7 +74,7 @@ suite('sustain — free play rings shorter than press play', () => {
   test('a time-mode note does not ring as long as a press-mode one', async () => {
     const ring = async (mode) => {
       const data = await render(3.0, (e) => {
-        const p = new SongPlayer(e, greensleeves, { mode, pad: 0, chordVoice: 0 })
+        const p = new SongPlayer(e, greensleeves, { mode, organ: 0, chordVoice: 0 })
         p.press(0)
         if (mode === 'time') p.update(0.001)
       })
@@ -107,7 +107,7 @@ suite('sustain — free play rings shorter than press play', () => {
 suite('sustain — pokes do not leave silence', () => {
   test('a slow poker never hears the sound drop out', async () => {
     const data = await render(3.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0, chordVoice: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0, chordVoice: 0 })
       for (let i = 0; i < 3; i++) p.press(i * 1.0)   // one press a second
     })
     const env = envelope(data.slice(0, Math.floor(2.9 * 44100)), { slice: 0.05 })
@@ -117,28 +117,11 @@ suite('sustain — pokes do not leave silence', () => {
   })
 })
 
-suite('sustain — the pad steps with the chords', () => {
-  test('the pad dies before its bar is over, so chords do not smear', async () => {
-    const data = await render(4.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { melody: 0, chordVoice: 0, grace: 0 })
-      p.press(0)
-      p.update(0.01)        // disengaged, so the pad fires
-    })
-    const env = envelope(data)
-    assert.gt(env.top, 0, 'the pad made no sound at all')
-    assert.lt(env.fallsTo(-40), BAR,
-      `pad still sounding at the next bar (${BAR.toFixed(2)}s) — it would blur into the next chord`)
-    // It must still be a pad, not a blip: a plateau, not an attack and gone.
-    assert.gt(env.dbAt(BAR * 0.5), -10,
-      `pad only ${env.dbAt(BAR * 0.5).toFixed(1)}dB at mid-bar — no body`)
-  })
-})
-
 suite('sustain — ringing voices are capped', () => {
   test('a sustained mash cannot stack unbounded voices', async () => {
     let left = 0
     await render(3.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       for (let i = 0; i < 90; i++) p.press(i * 0.03)   // 30 presses a second
       left = p.ringing.length
     })
@@ -148,7 +131,7 @@ suite('sustain — ringing voices are capped', () => {
   test('the cap is honoured even when every press is a chord tone', async () => {
     let left = 0
     await render(2.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0, maxRinging: 6 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0, maxRinging: 6 })
       for (let i = 0; i < 60; i++) p.press(i * 0.002)  // one gesture, all thickening
       left = p.ringing.length
     })
@@ -160,7 +143,7 @@ suite('sustain — ringing voices are capped', () => {
     // ago, the cap is reached by ghosts, and notes still ringing get damped.
     let left = 0
     await render(4.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0, chordVoice: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0, chordVoice: 0 })
       for (let i = 0; i < 20; i++) p.press(i * 0.25)   // steady, unhurried play
       left = p.ringing.length
     })
@@ -171,7 +154,7 @@ suite('sustain — ringing voices are capped', () => {
   test('the twentieth note rings as long as the first', async () => {
     const ringOf = async (index) => {
       const data = await render(6.0, (e) => {
-        const p = new SongPlayer(e, greensleeves, { pad: 0, chordVoice: 0 })
+        const p = new SongPlayer(e, greensleeves, { organ: 0, chordVoice: 0 })
         for (let i = 0; i <= index; i++) p.press(i * 0.25)
       })
       return envelope(data.slice(Math.floor(index * 0.25 * 44100))).fallsTo(-25)
@@ -185,7 +168,7 @@ suite('sustain — ringing voices are capped', () => {
   test('a restart does not inherit the previous session\u2019s voices', async () => {
     let left = 0
     await render(2.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0 })
       for (let i = 0; i < 30; i++) p.press(i * 0.03)
       p.reset(1.0)
       left = p.ringing.length
@@ -202,11 +185,11 @@ suite('sustain — ringing voices are capped', () => {
       return worst
     }
     const stealing = await render(2.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0, maxRinging: 2 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0, maxRinging: 2 })
       for (let i = 0; i < 40; i++) p.press(i * 0.04)
     })
     const calm = await render(2.0, (e) => {
-      const p = new SongPlayer(e, greensleeves, { pad: 0, maxRinging: 99 })
+      const p = new SongPlayer(e, greensleeves, { organ: 0, maxRinging: 99 })
       for (let i = 0; i < 40; i++) p.press(i * 0.04)
     })
     assert.lt(jump(stealing), jump(calm) * 2.2,

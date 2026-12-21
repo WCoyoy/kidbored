@@ -1,7 +1,8 @@
 import { buildTimeline, chordAt } from './song.js'
 import { Playhead } from './playhead.js'
 import { PressPlayhead, DEFAULT_NOTES_PER_SECOND } from './press-playhead.js'
-import { voiceChord, chordTonesBelow } from './pitch.js'
+import { chordTonesBelow } from './pitch.js'
+import { Organ } from './organ.js'
 import { midiToFreq } from '../audio/scales.js'
 
 /**
@@ -40,9 +41,9 @@ export function levelAt(curve, t) {
  *             and holds when they stop. Keeps written rhythm; the keys play
  *             free pitches alongside rather than the melody itself.
  *
- * In both, the pad is deliberately NOT gated. For a toddler, sound stopping
- * reads as "I broke it", so the harmony keeps breathing underneath and a pause
- * sounds like a held breath rather than a fault.
+ * Under both runs a continuous organ bed whose ranks are drawn out by press
+ * density, so the harmony never stops — for a toddler, sound stopping reads as
+ * "I broke it" — and the more keys go down, the more of it there is.
  */
 export class SongPlayer {
   constructor(engine, song, {
@@ -50,23 +51,34 @@ export class SongPlayer {
     grace = 2.5,
     notesPerSecond = DEFAULT_NOTES_PER_SECOND,
     melody = 0.17,
-    pad = 0.045,
+    organ = 1,
     chordVoice = 0.1,
     maxChordVoices = 4,
     release = 1.5,
     maxRinging = 12,
+    swellPerPress = 0.06,
+    swellFloor = 0.12,
+    swellTau = 6,
+    gestureWindow = 0.05,
+    gestureBoost = 0.5,
   } = {}) {
     this.engine = engine
     this.song = song
     this.mode = mode
     this.grace = grace
-    this.gain = { melody, pad, chordVoice }
+    this.gain = { melody, chordVoice }
+    this.organ = new Organ(engine, { level: organ })
     this.maxChordVoices = maxChordVoices
     // Press mode hands the pace to the child, so notes have to ring a long
     // way to cover a slow poke. Time mode plays at the written tempo — about
     // one note every 0.28s — where a 1.5s tail would leave six notes sounding
     // at once and blur the tune. Same instinct a pianist has with the pedal.
     this.release = mode === 'time' ? Math.min(release, 0.7) : release
+    this.swellPerPress = swellPerPress
+    this.swellFloor = swellFloor
+    this.swellTau = swellTau
+    this.gestureWindow = gestureWindow
+    this.gestureBoost = gestureBoost
     this.maxRinging = maxRinging
     this.ringing = []
     this.timeline = buildTimeline(song)
@@ -83,17 +95,19 @@ export class SongPlayer {
     this.head.reset(now)
     this.ringing = []
     this.noteCursor = 0
-    this.spanCursor = 0
-    this.padsPlayed = 0
     this.chordTones = 0
     this.voicesOnNote = 0
     this.lastNoteAt = 0
     this.lastNoteMidi = 60
     this.lastNoteLength = 0.3
     this.lastPressAt = -Infinity
-    this.lastPadAt = -Infinity
     this.announced = false
     this.started = false
+    this.swell = 0
+    this.lastSwellAt = now
+    this.gestureSize = 0
+    this.lastGestureAt = -Infinity
+    this.organ.setSwell(0, now)
   }
 
   /** Position in eighths, for working out which chord is sounding. */
@@ -124,6 +138,7 @@ export class SongPlayer {
   press(now) {
     this.started = true
     this.lastPressAt = now
+    this.bumpSwell(now)
 
     if (this.mode === 'time') {
       this.head.press(now)
@@ -146,7 +161,7 @@ export class SongPlayer {
     this.noteCursor = index + 1
 
     this.voice(midiToFreq(note.midi), now, this.lastNoteLength, 'triangle', this.gain.melody)
-    this.emitSpansUpTo(note.at, now)
+    this.organ.setChord(this.chordNow(), now)
     this.checkFinish()
     return note
   }
@@ -180,14 +195,53 @@ export class SongPlayer {
         const note = notes[this.noteCursor++]
         this.voice(midiToFreq(note.midi), now, note.len * this.song.eighth * 0.92, 'triangle', this.gain.melody)
       }
-      this.emitSpansUpTo(position, now)
       this.checkFinish()
     }
 
-    const bar = this.song.meter * this.song.eighth
-    if (!this.isEngaged(now) && !this.finished && now - this.lastPadAt >= bar) {
-      this.pad(this.chordNow(), now, bar * 0.96)
-    }
+    this.decaySwell(now)
+    this.organ.setChord(this.chordNow(), now)
+  }
+
+  /**
+   * Press density, as a number between 0 and 1, driving how many organ ranks
+   * are drawn out. Every press feeds it, so a palm slap of five keys builds
+   * five times as fast as a poke — the size of the gesture becomes the size of
+   * the sound in a way that persists, rather than blooming and vanishing.
+   */
+  bumpSwell(now) {
+    this.organ.start(now)
+    this.decaySwell(now)
+
+    // Keys landing inside one gesture build far faster than the same number of
+    // separate pokes. Without this a palm slam and five unhurried taps draw
+    // out the same stops, which contradicts the rest of the instrument: a slap
+    // already means a chord rather than a note, and it should mean weight too.
+    // A slam reaches the 16' sub — the thing that actually reads as oomph —
+    // where no amount of polite tapping gets there quickly.
+    this.gestureSize = now - this.lastGestureAt <= this.gestureWindow
+      ? Math.min(6, this.gestureSize + 1)
+      : 0
+    this.lastGestureAt = now
+
+    const bump = this.swellPerPress * (1 + this.gestureSize * this.gestureBoost)
+    this.swell = Math.min(1, Math.max(this.swell, this.swellFloor) + bump)
+    this.organ.setSwell(this.swell, now)
+  }
+
+  /**
+   * Falls back toward a floor rather than to nothing. If it reached zero the
+   * room would go silent, which to a toddler reads as "I broke it"; and if it
+   * never fell, the organ would saturate after twenty presses and pressing
+   * would stop meaning anything. It has to be able to recede for building it
+   * up to feel like something.
+   */
+  decaySwell(now) {
+    const dt = Math.max(0, now - this.lastSwellAt)
+    this.lastSwellAt = now
+    if (dt === 0 || this.swell <= 0) return
+    const floor = this.started ? this.swellFloor : 0
+    this.swell = floor + (this.swell - floor) * Math.exp(-dt / this.swellTau)
+    this.organ.setSwell(this.swell, now)
   }
 
   /**
@@ -200,15 +254,6 @@ export class SongPlayer {
     return Math.min(Math.max(written, 0.18), 1.6)
   }
 
-  emitSpansUpTo(position, now) {
-    const { spans } = this.timeline
-    while (this.spanCursor < spans.length && spans[this.spanCursor].at <= position) {
-      const span = spans[this.spanCursor++]
-      if (!span.downbeat) continue
-      this.pad(span.chord, now, (span.until - span.at) * this.song.eighth * 0.96)
-    }
-  }
-
   checkFinish() {
     if (this.finished && !this.announced) {
       this.announced = true
@@ -216,16 +261,8 @@ export class SongPlayer {
     }
   }
 
-  pad(chordName, when, dur) {
-    this.lastPadAt = when
-    this.padsPlayed++
-    for (const midi of voiceChord(chordName)) {
-      this.voice(midiToFreq(midi), when, dur, 'sawtooth', this.gain.pad, true)
-    }
-  }
-
   /**
-   * One voice, with a real sustain stage.
+   * One struck voice: a melody note, or a chord tone under a slap.
    *
    * The envelope used to ramp straight from peak to silence across the whole
    * note. In log terms that is a ~65dB fall spread evenly over the duration,
@@ -233,20 +270,13 @@ export class SongPlayer {
    * was 20dB down by 0.14s and silent by 0.34s against a written length of
    * 0.27s. Every note was a click, and the written duration was fiction.
    *
-   * `hold` means different things for the two voice types, because they have
-   * different jobs:
-   *
-   *   melody/chord — `hold` is the PLATEAU. The release tail is added on top,
-   *                  so a note rings on past its written length the way a
-   *                  piano string does. Presses overlap; that is the point.
-   *
-   *   pad (soft)   — `hold` is the TOTAL. The pad is a harmonic bed that has
-   *                  to step with the chord changes, so letting it ring past
-   *                  its span would smear one chord over the next.
+   * `hold` is the PLATEAU; the release tail is added on top, so a note rings
+   * on past its written length the way a piano string does. Sustaining the
+   * harmony underneath is the organ's job, not this one's.
    */
-  voice(freq, when, hold, type, peak, soft = false) {
+  voice(freq, when, hold, type, peak) {
     // An exponential ramp to zero is invalid, so a muted part is simply not
-    // built. Lets tests isolate the melody from the pad.
+    // built. Lets tests isolate the melody from the harmony.
     if (!(peak > 0)) return
     const ctx = this.engine.ctx
     const [dry, wet] = this.engine.destinationPair
@@ -256,16 +286,14 @@ export class SongPlayer {
     osc.type = type
     osc.frequency.value = freq
 
-    const attack = soft ? Math.max(0.09, hold * 0.22) : 0.006
-    const decay = soft ? 0.004 : 0.085
-    const release = soft ? Math.max(0.2, hold * 0.33) : this.release
-    // Plateau. A dead-flat hold reads as an organ, so it drifts down slightly
-    // across its length — enough to sound struck rather than switched on.
-    const body = soft
-      ? Math.max(0.03, hold - attack - decay - release)
-      : Math.max(0.03, hold - attack - decay)
-    const sustain = peak * (soft ? 0.88 : 0.62)
-    const settled = sustain * (soft ? 0.92 : 0.72)
+    const attack = 0.006
+    const decay = 0.085
+    const release = this.release
+    // Plateau. It drifts down slightly across its length so the note reads as
+    // struck; the organ is what holds flat.
+    const body = Math.max(0.03, hold - attack - decay)
+    const sustain = peak * 0.62
+    const settled = sustain * 0.72
 
     // Kept as data as well as scheduled, so a stolen voice can be faded from
     // wherever its envelope actually is. Reading AudioParam.value cannot do
@@ -284,22 +312,14 @@ export class SongPlayer {
     env.gain.setValueAtTime(0.0001, when)
     for (const [at, value] of curve.slice(1)) env.gain.exponentialRampToValueAtTime(value, at)
 
-    if (soft) {
-      const lp = ctx.createBiquadFilter()
-      lp.type = 'lowpass'
-      lp.frequency.value = 760
-      osc.connect(lp).connect(env)
-    } else {
-      osc.connect(env)
-    }
-
+    osc.connect(env)
     env.connect(dry)
-    if (!soft) env.connect(wet)
+    env.connect(wet)
 
     osc.start(when)
     osc.stop(endsAt + 0.03)
 
-    if (!soft) this.ring({ env, osc, when, endsAt, curve })
+    this.ring({ env, osc, when, endsAt, curve })
   }
 
   /**
