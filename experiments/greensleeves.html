@@ -66,11 +66,13 @@
 
       <div class="listen">
         <p><strong>Keep going and it grows:</strong> every press draws another
-          organ stop out, and it holds — the bed never restrikes and never
-          stops. Stop playing and it recedes to a quiet root and fifth over
-          about ten seconds, so building it back up means something. The amber
-          bar is the 16-foot sub an octave below the chord: that one is the
-          weight, and a palm slam is what reaches it.</p>
+          organ stop out, and it holds — the bed never restrikes, and a pause
+          to think does not fall silent. Stop for good and it fades away
+          entirely about thirteen seconds after the last key, because a hum
+          that outlives the child is just something to be annoyed by. Any key
+          brings it straight back. The amber bar is the 16-foot sub an octave
+          below the chord: that one is the weight, and a palm slam is what
+          reaches it.</p>
         <p><strong>Poke versus slap:</strong> one finger gives one note. Put
           your whole hand down and the same note arrives as a chord. The size
           of the gesture is the size of the sound — which is the gesture a
@@ -114,9 +116,9 @@
         RANKS.forEach((r, i) => { bars[i].style.width = `${rankLevel(r, player.swell) * 100}%` })
         $('#swell-label').textContent = `swell ${player.swell.toFixed(2)} \u00b7 ${player.organ.rankCount} of ${RANKS.length} stops`
         const live = player.isEngaged(now)
-        $('#state').textContent = player.finished
-          ? 'finished'
-          : live ? 'playing' : 'waiting for you'
+        $('#state').textContent = player.idle
+          ? 'resting'
+          : player.finished ? 'finished' : live ? 'playing' : 'waiting for you'
         $('#state').className = live ? 'state live' : 'state'
       }
 

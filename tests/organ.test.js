@@ -261,3 +261,123 @@ suite('organ — measured in the rendered audio', () => {
     assert.gt(rms(data), 0.03, 'the full build was inaudibly quiet')
   })
 })
+
+suite('organ — the hum has to end', () => {
+  // The floor keeps the bed alive through a pause, because silence reads to a
+  // toddler as having broken it. That argument covers hesitation, not an empty
+  // room: left alone, the root and fifth hummed on forever.
+  const band = (d, from, to) => {
+    let sum = 0
+    const a = Math.floor(from * 44100)
+    const b = Math.min(Math.floor(to * 44100), d.length)
+    for (let i = a; i < b; i++) sum += d[i] * d[i]
+    return Math.sqrt(sum / Math.max(1, b - a))
+  }
+
+  const played = (seconds, lastPress, { press } = {}) => render(seconds, (e) => {
+    const p = new SongPlayer(e, greensleeves, { melody: 0, chordVoice: 0 })
+    for (let t = 0; t < lastPress; t += 0.2) { p.press(t); p.update(t) }
+    for (let t = lastPress; t < seconds; t += 0.05) {
+      if (press !== undefined && t >= press && t < press + 0.05) p.press(t)
+      p.update(t)
+    }
+  })
+
+  test('it goes completely quiet once nobody is playing', async () => {
+    const data = await played(26, 3)
+    assert.lt(band(data, 22, 25), 1e-5,
+      `still humming at ${band(data, 22, 25).toFixed(6)} twenty seconds after the last key`)
+  })
+
+  test('but a pause to think does not fall silent', async () => {
+    const data = await played(8, 2)
+    assert.gt(band(data, 5.5, 6.5), 0.004,
+      'it cut out while the child was only hesitating')
+  })
+
+  test('it leaves gradually rather than switching off', async () => {
+    const p = player()
+    p.press(0)
+    p.update(0.1)
+    const before = p.organ.levelAt(p.idleAfter + 0.01)
+    p.update(p.idleAfter + 0.01)
+    assert.ok(p.idle, 'it never went idle')
+    // Partway through the fade it should be partway down, not already gone.
+    const half = p.organ.levelAt(p.idleAfter + 0.01 + p.idleFade / 2)
+    assert.lt(half, before * 0.75, 'nothing faded')
+    assert.gt(half, 0, 'it cut to silence instead of fading')
+    assert.equal(p.organ.levelAt(p.idleAfter + 0.01 + p.idleFade), 0)
+  })
+
+  test('a key during the fade brings it straight back', async () => {
+    // The last press is at 2.8s, so the fade runs 10.8s to 15.8s. Press at 14,
+    // where it is most of the way down — pressing at 11 proves nothing,
+    // because 0.2s into a five-second fade the level is still 96%.
+    const data = await played(22, 3, { press: 14 })
+    const before = band(data, 13.3, 14)
+    const after = band(data, 14.3, 15)
+    assert.gt(after, before * 1.5,
+      `pressing mid-fade took it from ${before.toFixed(4)} to only ${after.toFixed(4)}`)
+    assert.gt(band(data, 19, 21), 0.004, 'it kept fading out even though they came back')
+  })
+
+  test('a key after it has gone silent starts it up again', async () => {
+    const data = await played(30, 3, { press: 24 })
+    assert.lt(band(data, 20, 23), 1e-5, 'it never reached silence to begin with')
+    assert.gt(band(data, 25, 27), 0.004, 'the keyboard was dead once the bed had faded')
+  })
+
+  test('the fade-in is much quicker than the fade-out', () => {
+    // A key has to feel like it did something at once; leaving can be slow.
+    const p = player()
+    p.press(0)
+    p.update(p.idleAfter + 0.01)
+    const out = p.organ.fade.end - p.organ.fade.start
+    p.press(p.idleAfter + 1)
+    const back = p.organ.fade.end - p.organ.fade.start
+    assert.gt(out, back * 4, `out ${out}s vs back ${back}s`)
+  })
+
+  test('interrupting a fade continues from where it got to, not from its target', () => {
+    // Same bug class that once slammed a stolen voice to full volume: reading
+    // the ramp's destination instead of its current value.
+    const organ = new Organ(stubEngine())
+    organ.start(0)
+    organ.setLevel(0, 0, 4)
+    const anchors = []
+    const param = organ.out.gain
+    const set = param.setValueAtTime.bind(param)
+    param.setValueAtTime = (v, t) => { anchors.push(v); return set(v, t) }
+    organ.setLevel(1, 2, 0.12)       // halfway down
+    assert.equal(anchors.length, 1)
+    assert.close(anchors[0], organ.level * 0.5, 1e-6,
+      `anchored the fade-in at ${anchors[0]} rather than the halfway level`)
+  })
+
+  test('setLevel clamps, so a bad fraction cannot shout or invert the bed', () => {
+    const organ = new Organ(stubEngine(), { level: 0.8 })
+    organ.start(0)
+    organ.setLevel(4, 0, 0.01)
+    assert.close(organ.levelAt(1), 0.8, 1e-9, 'a fraction above 1 made it louder than full')
+    organ.setLevel(-3, 2, 0.01)
+    assert.close(organ.levelAt(3), 0, 1e-9, 'a negative fraction inverted the bed')
+  })
+
+  test('silence() hushes it without waiting for the idle timer', () => {
+    const p = player()
+    p.press(0)
+    assert.gt(p.organ.levelAt(0.5), 0)
+    p.silence(1)
+    assert.equal(p.organ.levelAt(2), 0)
+    assert.ok(p.idle)
+  })
+
+  test('a restart brings the bed back from a hushed state', () => {
+    const p = player()
+    p.press(0)
+    p.silence(1)
+    p.reset(2)
+    p.press(3)
+    assert.gt(p.organ.levelAt(4), 0, 'the organ stayed hushed through a restart')
+  })
+})

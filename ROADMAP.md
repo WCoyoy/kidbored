@@ -212,6 +212,24 @@ matter: silence reads to a toddler as "I broke it", and an organ that only
 ever saturates makes pressing meaningless after twenty keys. It has to be able
 to recede for building it up to feel like anything.
 
+That floor was then over-applied, and reported as: "my only grief is the root,
+when nothing happens, a hum playing that doesn't go away, i could see get
+annoying." Correct. "Silence reads as I broke it" covers a few seconds of
+hesitation; it does not cover a room nobody is in. So the floor is a floor for
+*recent play*: eight seconds after the last key the whole bed fades out over
+five, and any key brings it back in 0.12s. The oscillators keep running at
+zero — seven of them cost nothing, and it means coming back mid-fade continues
+rather than restarts.
+
+Chasing that turned up a genuine Web Audio trap. `cancelScheduledValues` does
+not hold a parameter where it is; it deletes the ramp event, elapsed part
+included, so the value reverts to whatever was last set before the ramp began.
+Live this is invisible, because the past has already been played. Under an
+`OfflineAudioContext` the whole buffer is computed at once, so cancelling a
+fade halfway deleted the fade entirely and the render disagreed with what a
+listener would hear. `src/audio/param.js` wraps `cancelAndHoldAtTime`, with a
+fallback for Firefox, which still lacks it.
+
 Keys landing inside one gesture (50ms) build much faster than the same number
 of separate pokes, so a palm slam reaches the sub where polite tapping does
 not. That is the same poke-versus-slap distinction the chord thickening
