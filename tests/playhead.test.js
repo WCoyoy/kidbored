@@ -165,16 +165,16 @@ suite('song player — time mode', () => {
     assert.equal(p.noteCursor, after, 'an update replayed notes already heard')
   })
 
-  test('the harmony keeps breathing while the melody waits', () => {
+  test('the harmony keeps sounding while the melody waits', () => {
     const p = new SongPlayer(stubEngine(), greensleeves, { mode: 'time' })
     p.press(0)
     for (let t = 0; t <= 2.5; t += 0.1) p.update(t)
-    const padsWhilePlaying = p.padsPlayed
     const notesWhilePlaying = p.noteCursor
-    assert.gt(padsWhilePlaying, 0, 'no pad while engaged')
+    assert.gt(p.organ.drawn, 0, 'no harmony while engaged')
 
     for (let t = 2.6; t <= 14; t += 0.1) p.update(t)
-    assert.gt(p.padsPlayed, padsWhilePlaying, 'it went silent when the child paused')
+    assert.gt(p.organ.drawn, 0, 'it went silent when the child paused')
+    assert.gte(p.swell, p.swellFloor - 1e-9, 'the swell fell through its floor')
     assert.equal(p.noteCursor, notesWhilePlaying, 'the melody carried on without them')
   })
 

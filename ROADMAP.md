@@ -182,6 +182,41 @@ long a sound lasts, so a defect a listener catches in one second was invisible
 to the whole suite. `tests/sustain.test.js` and the `envelope()` helper exist to
 close that specific blind spot.
 
+### The harmony has to build, and it has to be an organ (2026-12-21)
+
+Asked for as: "the more buttons i press, the more it should build like or
+sound like an organ and sustained". This overrules an aesthetic call made the
+day before — the sustain work deliberately tilted the plateau downward so a
+note would read as *struck rather than switched on*, treating organ-like
+flatness as the fault. It is the target.
+
+The per-bar pad could not deliver it. It re-attacked every bar and decayed
+away, so however hard a child played, the backing was identical. It has been
+replaced by `src/music/organ.js`.
+
+An organ is the right instrument for "more", and not only in timbre: a real
+one gets bigger by adding **ranks of pipes** rather than turning anything up,
+so more means more harmonics, more octaves, more body — which is what oomph
+actually is. Pulling stops out maps directly onto press density. It is also
+the only mechanism that sustains without drowning: the oscillators run
+continuously and never retrigger, so a hundred presses a second move seven
+gain values instead of spawning a hundred voices.
+
+Measured, after six seconds of play: gentle play (1/sec) draws 3 ranks; hard
+play (8/sec) draws all 7, is twice the RMS, and has **23x the energy at 55Hz**.
+The 16' sub is what reads as weight, and nothing else in the mix goes near
+that register.
+
+Swell rises per press and decays toward a floor, never to zero. Both halves
+matter: silence reads to a toddler as "I broke it", and an organ that only
+ever saturates makes pressing meaningless after twenty keys. It has to be able
+to recede for building it up to feel like anything.
+
+Keys landing inside one gesture (50ms) build much faster than the same number
+of separate pokes, so a palm slam reaches the sub where polite tapping does
+not. That is the same poke-versus-slap distinction the chord thickening
+already uses, applied to the bed.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state
@@ -199,6 +234,15 @@ close that specific blind spot.
   Ducking the mash voices slightly under melody notes is untried.
 - The ring cap is 12 and the release 1.5s, both picked from measurements rather
   than listening. They are the first two numbers to tune by ear.
+- So are the organ's numbers: `swellPerPress` 0.06, `gestureBoost` 0.5,
+  `swellTau` 6s, and each rank's `from` threshold. The shape is right; where
+  exactly each stop comes in is a judgement nobody has made by ear yet.
+- The organ glides between chords (70ms portamento). A real organ snaps. The
+  glide is smoother under a toddler's chaos but may sound synthetic — worth
+  hearing both.
+- `src/audio/backing.js`, the app's original four-bar loop, still exists and is
+  what the app itself plays. The organ lives in the song engine. They should
+  probably become one thing when the song engine is wired in.
 - The timer's four-second fade can land mid-phrase. Ending on a bar line would
   be tidier.
 - Nobody has heard the Greensleeves transcription. The tests prove it is
