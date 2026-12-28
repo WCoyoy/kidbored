@@ -1,6 +1,8 @@
 import { Stage } from './render/stage.js'
 import { AudioEngine } from './audio/engine.js'
 import { Music } from './music/music.js'
+import { Groove } from './music/groove.js'
+import { Silent } from './music/silent.js'
 import { greensleeves } from './music/songs/greensleeves.js'
 import { resolveKey } from './input/keys.js'
 import { ToddlerMode } from './modes/toddler.js'
@@ -29,7 +31,7 @@ let mode = null
 let phase = 'idle'
 let age = 'toddler'
 let limitMinutes = 10
-let musicOn = true
+let musicChoice = 'song'
 let remaining = 0
 let winding = false
 let laps = 0
@@ -86,8 +88,8 @@ function clearPressed(sel) {
   $(sel).querySelectorAll('.choice').forEach((b) => b.setAttribute('aria-pressed', 'false'))
 }
 
-$('#music-toggle').addEventListener('change', (e) => {
-  musicOn = e.target.checked
+wireChoices('#music-choices', (btn) => {
+  musicChoice = btn.dataset.music
 })
 
 $('#go').addEventListener('click', () => void begin())
@@ -112,13 +114,25 @@ async function begin() {
   // A restart after the timer began winding down would otherwise be silent.
   audio.resetVolume()
 
-  // Youngest: the key plays the next note of the tune, the plainest possible
-  // "I did that". Older: the tune runs itself and keys improvise over it,
-  // because their attention is on the letters rather than on the music.
-  music = new Music(audio, greensleeves, {
-    mode: age === 'toddler' ? 'press' : 'time',
-    onFinish: (lap) => { laps = lap },
-  })
+  // Two genuinely different pieces, so they are two choices rather than one
+  // blend: C major against Greensleeves' A minor is not a mix, it is wrong
+  // notes, and one harmony has to own the session.
+  //
+  // Within the song: youngest presses the tune, the plainest possible "I did
+  // that". Older gets free play, because their attention is on the letters and
+  // a melody that only moved when they happened to press would stall
+  // mid-phrase.
+  // arcSource closes over `mode`, which is assigned just below: the groove's
+  // sense of destination is wired in by construction rather than by a separate
+  // statement somebody can forget.
+  music = musicChoice === 'off'
+    ? new Silent()
+    : musicChoice === 'groove'
+      ? new Groove(audio, { arcSource: () => (mode ? mode.progress : 0) })
+      : new Music(audio, greensleeves, {
+        mode: age === 'toddler' ? 'press' : 'time',
+        onFinish: (lap) => { laps = lap },
+      })
   music.reset()
 
   await engage(document.documentElement)
@@ -131,7 +145,7 @@ async function begin() {
   cursor.x = stage.w / 2
   cursor.y = stage.h / 2
 
-  if (musicOn) music.start()
+  music.start()
 
   laps = 0
   remaining = limitMinutes * 60
@@ -207,7 +221,7 @@ function pause() {
 async function resume() {
   if (phase !== 'paused') return
   await engage(document.documentElement)
-  if (musicOn && music) music.start()
+  if (music) music.start()
   pauseScreen.hidden = true
   hint.hidden = false
   document.body.classList.remove('idle')
@@ -272,7 +286,7 @@ stage.start((dt, time) => {
   if (phase !== 'playing') return
 
   if (mode) mode.update(dt, time)
-  if (music && musicOn) music.update()
+  if (music) music.update()
   drawCursor(time)
 
   if (limitMinutes <= 0) return
@@ -306,3 +320,18 @@ function drawCursor(time) {
 }
 
 document.body.classList.add('idle')
+
+/**
+ * A live handle on the session.
+ *
+ * main.js is the least covered file here — it is the glue, so almost nothing
+ * else can reach it, and a wire left unconnected would leave every unit test
+ * green. There is nothing private in a static toy with no accounts, so the
+ * cost of exposing this is nil, and it is what lets app.test.js check that
+ * the pieces are actually joined up rather than merely constructed.
+ */
+globalThis.kidbored = {
+  get music() { return music },
+  get mode() { return mode },
+  get phase() { return phase },
+}

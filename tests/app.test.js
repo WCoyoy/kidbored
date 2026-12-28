@@ -27,10 +27,26 @@ async function openApp() {
   // Modules are deferred, so main.js may still be running at onload.
   await delay(260)
 
+  /**
+   * Lit pixels on the KEEP layer — what the child has actually made.
+   *
+   * Counting them on the visible canvas was useless: drawCursor paints a glow
+   * every frame, so "the canvas is not black" was true before a single key was
+   * ever pressed. The keep layer is only ever written by the painting itself.
+   */
+  const painted = () => {
+    const keep = frame.contentWindow.kidbored?.mode?.ctx?.stage?.keep
+    if (!keep || !keep.width) return 0
+    const { data } = keep.getContext('2d').getImageData(0, 0, keep.width, keep.height)
+    let lit = 0
+    for (let i = 3; i < data.length; i += 4 * 53) if (data[i] > 8) lit++
+    return lit
+  }
+
   const win = frame.contentWindow
   const doc = frame.contentDocument
   return {
-    win, doc, errors, frame,
+    win, doc, errors, frame, painted,
     $: (sel) => doc.querySelector(sel),
     key: (code, key) => win.dispatchEvent(new win.KeyboardEvent('keydown', { code, key, bubbles: true })),
     close: () => frame.remove(),
@@ -82,6 +98,7 @@ suite('the app itself — does it play', () => {
     try {
       app.$('#go').click()
       await delay(420)
+      assert.equal(app.painted(), 0, 'the session started with paint already on it')
 
       for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'Digit1', 'Space']) {
         app.key(code, code === 'Space' ? ' ' : code.slice(-1).toLowerCase())
@@ -90,16 +107,90 @@ suite('the app itself — does it play', () => {
       await delay(220)
 
       assert.deepEqual(app.errors, [], `playing threw: ${app.errors.join('; ')}`)
+      assert.gt(app.painted(), 0, 'eight keypresses painted nothing at all')
+    } finally {
+      app.close()
+    }
+  })
 
-      // Something was actually drawn: sample the canvas for a non-black pixel.
-      const canvas = app.$('#stage')
-      const ctx = canvas.getContext('2d')
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      let lit = 0
-      for (let i = 0; i < data.length; i += 4 * 97) {
-        if (data[i] + data[i + 1] + data[i + 2] > 24) lit++
+  test('the original groove is selectable and plays', async () => {
+    const app = await openApp()
+    try {
+      app.$('#music-choices [data-music="groove"]').click()
+      app.$('#go').click()
+      await delay(420)
+      for (const code of ['KeyA', 'KeyS', 'KeyD', 'Space']) {
+        app.key(code, code === 'Space' ? ' ' : code.slice(-1).toLowerCase())
+        await delay(60)
       }
-      assert.gt(lit, 0, 'eight keypresses left the screen completely black')
+      await delay(200)
+      assert.deepEqual(app.errors, [], `the groove threw: ${app.errors.join('; ')}`)
+      assert.ok(app.$('#start').hidden, 'the session never started')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('the groove is wired to the scene it is building toward', async () => {
+    // The one line connecting them is glue, and glue is exactly what no unit
+    // test can see: without this the groove would play, sound fine, and
+    // silently never build toward anything.
+    const app = await openApp()
+    try {
+      app.$('#music-choices [data-music="groove"]').click()
+      app.$('#go').click()
+      await delay(420)
+
+      const { music, mode } = app.win.kidbored
+      assert.ok(music, 'no music was built')
+      app.key('KeyA', 'a')
+      await delay(60)
+      const early = music.intensity
+      assert.gt(early, 0, 'the groove never started')
+
+      // Walk the mode most of the way to its next celebration, which is what
+      // the groove is supposed to be building toward.
+      while (mode.progress < 0.9) mode.presses++
+      music.update()
+      assert.gt(music.intensity, early,
+        'the groove does not grow as the scene fills in — its arc is unwired')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('the song mode is not given the groove\u2019s arc by mistake', async () => {
+    const app = await openApp()
+    try {
+      app.$('#go').click()
+      await delay(420)
+      const { music } = app.win.kidbored
+      assert.notOk('arcSource' in music, 'the song is taking its arc from the scene, not the song')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('Quiet really is quiet, however much they play', async () => {
+    // It used to skip start() only, while the modes went on calling press()
+    // for every key — so the melody and the organ played anyway.
+    const app = await openApp()
+    try {
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      for (const code of ['KeyA', 'KeyS', 'KeyD', 'KeyF']) {
+        app.key(code, code.slice(-1).toLowerCase())
+        await delay(50)
+      }
+      await delay(150)
+      const { music } = app.win.kidbored
+      assert.ok(music.silent, 'Quiet built something that can make a sound')
+      assert.equal(music.intensity, 0)
+      assert.deepEqual(app.errors, [], `quiet mode threw: ${app.errors.join('; ')}`)
+      assert.ok(app.$('#start').hidden)
+      // The point of Quiet is the picture, so that still has to happen.
+      assert.gt(app.painted(), 0, 'Quiet painted nothing either')
     } finally {
       app.close()
     }

@@ -280,6 +280,41 @@ they happen to press would stall mid-phrase. The mouse keeps its own part in
 both — height on screen to pitch, improvised into the current chord — rather
 than dragging the melody about.
 
+### "The original rhythm" meant the first version's music (2026-12-27)
+
+A misread on my part, worth recording. Asked to "keep the og rythm", I kept
+the groove but put it UNDER Greensleeves and changed its harmony to follow the
+song — dropping the pad and the C-Am-F-G loop, neither of which anybody had
+asked me to touch. What was meant was the music from the first version of the
+app, as itself.
+
+They are genuinely two pieces, so they are now two choices on the start
+screen rather than one blend. C major against Greensleeves' A minor is not a
+mix, it is wrong notes; one harmony has to own the session.
+
+  A song     Greensleeves, organ, band following the song's chords, no pad
+  The groove the C-Am-F-G loop, the pad, the band, a bell for every key
+  Quiet      no music; painting, cheers and letters only
+
+The groove keeps the fixes rather than only the sound: the band grows
+continuously instead of unlocking at press counts, it fades out when nobody is
+playing, and it builds toward something. With no song to measure, the
+destination is the one the app already had — the garden being grown or the
+letters being found — so each scene is a build and its celebration is the
+arrival. `Groove.arcSource` is how that gets in.
+
+Two bugs came out of mutation-testing this:
+
+- **Quiet was not quiet.** It skipped `music.start()`, but the modes go on
+  calling `music.press()` for every key, so the melody and organ played
+  anyway. Fixed with a `Silent` null object: a mode should not have to know
+  which music was chosen, so the way to make a choice silent is to hand it
+  something silent.
+- **Two app tests were vacuous.** They asserted the canvas was not black, but
+  `drawCursor` paints a glow every frame, so they passed before a single key
+  was pressed. They now measure the `keep` layer, which only the painting
+  writes.
+
 ### The app had never actually been run (2026-12-27)
 
 Every test exercised a module; nothing exercised `main.js`. `app.test.js` now
