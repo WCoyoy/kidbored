@@ -1,6 +1,6 @@
 /**
  * A Mode is one age band's behaviour. Both modes share the same stage, audio
- * engine and backing track; they differ only in what a keypress means.
+ * engine and Music; they differ only in what a keypress means and shows.
  *
  * Expected shape:
  *   label        string

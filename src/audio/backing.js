@@ -1,22 +1,44 @@
 import { midiToFreq } from './scales.js'
+import { fadeAbove } from '../music/layer.js'
 
 const BPM = 84
 const STEP = 60 / BPM / 2 // eighth notes
 const LOOKAHEAD_MS = 25
 const SCHEDULE_AHEAD = 0.14
 
-/** Four bars of C / Am / F / G - all consonant with the C pentatonic. */
-const PROGRESSION = [48, 45, 41, 43]
 const ARP_SHAPE = [0, 4, 7, 12, 7, 4]
 
-/** Layers unlock as the kid plays, so the music visibly grows with them. */
-const UNLOCKS = { pad: 4, bass: 18, arp: 42, shaker: 75 }
+/**
+ * How full the band is before each instrument joins.
+ *
+ * These used to be press COUNTS -- pad at 4, bass at 18, arp at 42, shaker at
+ * 75 -- which is why the groove felt like it was building to something it
+ * never reached. A child passes 75 presses inside a minute, and after that no
+ * amount of playing, hard or gentle, could ever change the music again. The
+ * band arrived and then stood still for the rest of the session.
+ *
+ * They are now positions on a continuous intensity that both rises with how
+ * hard the keyboard is being played and has a floor that climbs as the song
+ * is played through. So the band answers moment to moment AND ends up
+ * somewhere it did not start.
+ */
+export const JOINS = { bass: 0.22, arp: 0.42, shaker: 0.64 }
 
+/**
+ * The rhythm section: bass, arpeggio and shaker over whatever chord is
+ * sounding.
+ *
+ * It no longer carries a pad or its own chord progression. The organ in
+ * music/organ.js holds the harmony, and doubling it with a sawtooth pad was
+ * mud; the old fixed C-Am-F-G loop would also have fought the song's real
+ * chords. What is kept is the part that was enjoyable: the groove.
+ */
 export class Backing {
   timer = null
   nextNoteTime = 0
   step = 0
-  presses = 0
+  intensity = 0
+  root = 45
 
   constructor(engine) {
     this.engine = engine
@@ -32,35 +54,44 @@ export class Backing {
   start() {
     if (this.timer !== null) return
     this.nextNoteTime = this.engine.ctx.currentTime + 0.1
-    this.timer = window.setInterval(() => this.tick(), LOOKAHEAD_MS)
+    this.timer = globalThis.setInterval(() => this.tick(), LOOKAHEAD_MS)
   }
 
   stop() {
-    if (this.timer !== null) window.clearInterval(this.timer)
+    if (this.timer !== null) globalThis.clearInterval(this.timer)
     this.timer = null
   }
 
-  /** Called on every keypress; drives which layers are audible. */
-  bump() {
-    this.presses++
+  /** Follow the song. The bass has to be playing the chord that is sounding. */
+  setChord(rootMidi) {
+    if (Number.isFinite(rootMidi)) this.root = rootMidi
   }
 
-  /**
-   * Forget the session's progress. Without this a restart would begin with the
-   * full band already playing, because layer unlocks are cumulative.
-   */
+  /** @param {number} intensity 0..1 — how full the band should be. */
+  setIntensity(intensity) {
+    this.intensity = Math.min(1, Math.max(0, intensity))
+  }
+
   reset() {
-    this.presses = 0
+    this.intensity = 0
     this.step = 0
   }
 
-  get layerCount() {
-    return Object.values(UNLOCKS).filter((n) => this.presses >= n).length
+  /** 0..1 per instrument, for tests and for the level each is played at. */
+  levels() {
+    return {
+      bass: fadeAbove(this.intensity, JOINS.bass),
+      arp: fadeAbove(this.intensity, JOINS.arp),
+      shaker: fadeAbove(this.intensity, JOINS.shaker),
+    }
   }
 
-  tick() {
-    const ctx = this.engine.ctx
-    while (this.nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {
+  get layerCount() {
+    return Object.values(this.levels()).filter((v) => v > 0).length
+  }
+
+  tick(now = this.engine.ctx.currentTime) {
+    while (this.nextNoteTime < now + SCHEDULE_AHEAD) {
       this.scheduleStep(this.step, this.nextNoteTime)
       this.nextNoteTime += STEP
       this.step++
@@ -68,49 +99,24 @@ export class Backing {
   }
 
   scheduleStep(step, time) {
-    const bar = Math.floor(step / 8) % PROGRESSION.length
-    const root = PROGRESSION[bar]
+    const { bass, arp, shaker } = this.levels()
     const inBar = step % 8
+    const root = this.root
 
-    if (this.presses >= UNLOCKS.pad && inBar === 0) {
-      this.pad(root, time, STEP * 8)
+    if (bass > 0 && (inBar === 0 || inBar === 5)) {
+      this.pluck(midiToFreq(root - 12), time, 0.55, 'sine', 0.38 * bass)
     }
-    if (this.presses >= UNLOCKS.bass && (inBar === 0 || inBar === 5)) {
-      this.pluck(midiToFreq(root - 12), time, 0.55, 'sine', 0.38)
-    }
-    if (this.presses >= UNLOCKS.arp) {
+    if (arp > 0) {
       const semi = ARP_SHAPE[step % ARP_SHAPE.length]
-      this.pluck(midiToFreq(root + 12 + semi), time, 0.3, 'triangle', 0.1)
+      this.pluck(midiToFreq(root + 12 + semi), time, 0.3, 'triangle', 0.1 * arp)
     }
-    if (this.presses >= UNLOCKS.shaker && inBar % 2 === 1) {
-      this.shaker(time)
-    }
-  }
-
-  pad(root, time, dur) {
-    for (const semi of [0, 7, 12]) {
-      const osc = this.engine.ctx.createOscillator()
-      const env = this.engine.ctx.createGain()
-      osc.type = 'sawtooth'
-      osc.frequency.value = midiToFreq(root + semi)
-
-      const lp = this.engine.ctx.createBiquadFilter()
-      lp.type = 'lowpass'
-      lp.frequency.value = 760
-
-      env.gain.setValueAtTime(0.0001, time)
-      env.gain.linearRampToValueAtTime(0.055, time + dur * 0.3)
-      env.gain.linearRampToValueAtTime(0.0001, time + dur)
-
-      osc.connect(lp).connect(env)
-      env.connect(this.bus)
-      env.connect(this.wetBus)
-      osc.start(time)
-      osc.stop(time + dur + 0.05)
+    if (shaker > 0 && inBar % 2 === 1) {
+      this.shaker(time, shaker)
     }
   }
 
   pluck(freq, time, dur, type, peak) {
+    if (!(peak > 0)) return
     const osc = this.engine.ctx.createOscillator()
     const env = this.engine.ctx.createGain()
     osc.type = type
@@ -124,7 +130,7 @@ export class Backing {
     osc.stop(time + dur + 0.05)
   }
 
-  shaker(time) {
+  shaker(time, level = 1) {
     const ctx = this.engine.ctx
     const len = Math.floor(ctx.sampleRate * 0.05)
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
@@ -137,7 +143,7 @@ export class Backing {
     hp.type = 'highpass'
     hp.frequency.value = 6500
     const env = ctx.createGain()
-    env.gain.value = 0.1
+    env.gain.value = 0.1 * level
     src.connect(hp).connect(env).connect(this.bus)
     src.start(time)
   }

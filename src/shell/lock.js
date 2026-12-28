@@ -73,8 +73,15 @@ async function lockPointer(el) {
     if (r && typeof r.then === 'function') await r
     return true
   } catch {
+    // Not every engine takes the options form, so retry bare. This has to be
+    // awaited as well: a bare requestPointerLock() also returns a promise in
+    // Chromium, and leaving it unhandled surfaced as a page-level error the
+    // first time the app was ever actually run. Pointer lock is refused for
+    // plenty of ordinary reasons — no gesture, a cooldown after Esc — and
+    // none of them should put an error on a parent's console.
     try {
-      el.requestPointerLock()
+      const r = el.requestPointerLock()
+      if (r && typeof r.then === 'function') await r
       return true
     } catch {
       return false
