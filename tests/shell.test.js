@@ -275,3 +275,39 @@ suite('pause screen — kid-proofing', () => {
     root.remove()
   })
 })
+
+suite('lock — pointer lock refusals stay quiet', () => {
+  // Found by the first run of the real app: the bare retry was not awaited,
+  // so when it rejected the rejection went unhandled and reached the page.
+  const elementThatRefuses = (how) => ({
+    requestFullscreen: () => Promise.reject(new Error('no')),
+    requestPointerLock: () => how(),
+  })
+
+  test('engage survives both pointer-lock forms rejecting', async () => {
+    const seen = []
+    const onRejection = (e) => { seen.push(String(e.reason)); e.preventDefault() }
+    window.addEventListener('unhandledrejection', onRejection)
+    try {
+      const state = await engage(elementThatRefuses(() => Promise.reject(new Error('refused'))))
+      assert.notOk(state.pointer, 'claimed pointer lock it never got')
+      await delay(60)
+      assert.deepEqual(seen, [], `pointer lock left ${seen.length} unhandled rejection(s)`)
+    } finally {
+      window.removeEventListener('unhandledrejection', onRejection)
+      await release()
+    }
+  })
+
+  test('a synchronous throw from pointer lock is survived too', async () => {
+    const state = await engage(elementThatRefuses(() => { throw new Error('nope') }))
+    assert.notOk(state.pointer)
+    await release()
+  })
+
+  test('an engine returning undefined is treated as success', async () => {
+    const state = await engage(elementThatRefuses(() => undefined))
+    assert.ok(state.pointer, 'an older engine with no promise was treated as a failure')
+    await release()
+  })
+})

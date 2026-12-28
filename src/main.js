@@ -1,6 +1,7 @@
 import { Stage } from './render/stage.js'
 import { AudioEngine } from './audio/engine.js'
-import { Backing } from './audio/backing.js'
+import { Music } from './music/music.js'
+import { greensleeves } from './music/songs/greensleeves.js'
 import { resolveKey } from './input/keys.js'
 import { ToddlerMode } from './modes/toddler.js'
 import { PreschoolMode } from './modes/preschool.js'
@@ -21,7 +22,7 @@ const customNote = $('#custom-note')
 
 const stage = new Stage(stageEl)
 let audio = null
-let backing = null
+let music = null
 let mode = null
 
 /** @type {'idle' | 'playing' | 'paused' | 'done'} */
@@ -31,6 +32,7 @@ let limitMinutes = 10
 let musicOn = true
 let remaining = 0
 let winding = false
+let laps = 0
 
 // Virtual cursor: under pointer lock the real cursor is hidden and we only get
 // deltas, so we track the position ourselves and clamp it to the viewport.
@@ -105,28 +107,33 @@ function wireChoices(sel, onPick) {
 
 async function begin() {
   // This click is the user gesture that unlocks both audio and fullscreen.
-  if (!audio) {
-    audio = new AudioEngine()
-    backing = new Backing(audio)
-  }
+  if (!audio) audio = new AudioEngine()
   await audio.resume()
-  // A restart after the timer began winding down would otherwise be silent,
-  // and layer unlocks are cumulative, so both need clearing.
+  // A restart after the timer began winding down would otherwise be silent.
   audio.resetVolume()
-  backing.reset()
+
+  // Youngest: the key plays the next note of the tune, the plainest possible
+  // "I did that". Older: the tune runs itself and keys improvise over it,
+  // because their attention is on the letters rather than on the music.
+  music = new Music(audio, greensleeves, {
+    mode: age === 'toddler' ? 'press' : 'time',
+    onFinish: (lap) => { laps = lap },
+  })
+  music.reset()
 
   await engage(document.documentElement)
   keepPointerLocked(document.documentElement)
 
-  const ctx = { stage, audio, backing }
+  const ctx = { stage, audio, music }
   mode = age === 'toddler' ? new ToddlerMode(ctx) : new PreschoolMode(ctx)
 
   stage.clearKeep()
   cursor.x = stage.w / 2
   cursor.y = stage.h / 2
 
-  if (musicOn) backing.start()
+  if (musicOn) music.start()
 
+  laps = 0
   remaining = limitMinutes * 60
   winding = false
   phase = 'playing'
@@ -141,9 +148,10 @@ async function begin() {
 
 function finish() {
   phase = 'done'
-  if (backing) backing.stop()
+  if (music) music.stop()
   hint.hidden = true
-  $('#done-stats').textContent = mode ? mode.summary() : ''
+  const played = laps > 0 ? ` \u00b7 played Greensleeves ${laps}\u00d7` : ''
+  $('#done-stats').textContent = (mode ? mode.summary() : '') + played
   doneScreen.hidden = false
   document.body.classList.add('idle')
 }
@@ -162,9 +170,10 @@ async function exitToStart() {
   document.body.classList.add('idle')
   if (audio) {
     // Rebuild on next start so the faded-out master gain resets cleanly.
+    if (music) music.stop()
     void audio.ctx.close()
     audio = null
-    backing = null
+    music = null
   }
 }
 
@@ -186,7 +195,10 @@ onFullscreenExit(() => {
 
 function pause() {
   phase = 'paused'
-  if (backing) backing.stop()
+  // silence(), not just stop(): the organ is a held sound with no update loop
+  // behind a pause screen, so stopping the scheduler alone would leave it
+  // droning under the overlay.
+  if (music) music.silence()
   hint.hidden = true
   pauseScreen.hidden = false
   document.body.classList.add('idle')
@@ -195,7 +207,7 @@ function pause() {
 async function resume() {
   if (phase !== 'paused') return
   await engage(document.documentElement)
-  if (musicOn && backing) backing.start()
+  if (musicOn && music) music.start()
   pauseScreen.hidden = true
   hint.hidden = false
   document.body.classList.remove('idle')
@@ -260,6 +272,7 @@ stage.start((dt, time) => {
   if (phase !== 'playing') return
 
   if (mode) mode.update(dt, time)
+  if (music && musicOn) music.update()
   drawCursor(time)
 
   if (limitMinutes <= 0) return

@@ -71,6 +71,8 @@ What's covered, in rough order of how much it matters:
 | `keys.test.js` | Auto-repeat, bare modifiers and modifier combos produce nothing. x rises left→right, y rises top→bottom, pitch never falls rightward, the number row outranks the Z row. Unmapped keys stay deterministic and on screen. |
 | `stage.test.js` | The particle pool is hard-bounded at 1400 under 20,000 spawns, slots don't leak state when recycled, physics ages and retires particles, the keep layer survives a resize. |
 | `modes.test.js` | Toddler celebrates once per 40 presses; preschool never repeats a target, and **a wrong letter is never punished** — no score change, no fanfare, but still a note and still spoken. |
+| `app.test.js` | Loads the real `index.html` in an iframe and plays it: Start begins a session with fullscreen refused, keys paint pixels on the canvas, ordinary keys are swallowed and Escape is not. The only test that exercises `main.js`. |
+| `band.test.js` | The arc: the same hard playing is bigger at the end of the song than the start, playing harder always does something, the band fills out across a session, and a finished lap goes round again. |
 | `organ.test.js` | Drawbar thresholds and ordering; a slap builds more than the same keys poked separately; the bed glides between chords instead of restarting; swell recedes to a floor during play and the whole bed fades out once nobody is playing; and, measured in the render, playing hard puts 20x the energy at 55Hz. |
 | `sustain.test.js` | How long a sound stays audible — the property that pitch and loudness tests miss entirely. A note holds across its written length, rings past it, and still stops; a slow poker hears no silence; the pad dies before its bar; ringing voices are capped and faded rather than cut. |
 | `shell.test.js` | `engage()` degrades gracefully when every lock is refused; hold-to-unlock fires on a sustained hold, and *doesn't* on a tap, a slide-off, or twenty mashed presses. |
@@ -85,9 +87,11 @@ cancel it, so they can't pass just because the hold never started.
 | `src/input/keys.js` | Maps a physical key to a screen position *and* a scale degree. Left key → left of screen → low note. This spatial honesty is the one thing a pre-verbal kid can actually learn here. |
 | `src/audio/scales.js` | C major pentatonic. No two notes clash, so mashing twelve keys still sounds deliberate. |
 | `src/audio/engine.js` | Synthesised bell voices, capped at 14 with oldest-stolen, compressed. No audio files. Strike → ring → release, so a note billed as 1.6s is audible for 1.5s of it. |
+| `src/music/music.js` | Everything a session hears, in one place: the song, the organ under it, the band around it. Modes talk to this rather than to the engine and the backing separately. |
+| `src/music/layer.js` | The shared fade curve, and `arcCeiling` / `bandIntensity` — how much band the song has earned so far, times how hard they are playing now. |
 | `src/music/organ.js` | A drawbar organ bed. Seven ranks, drawn out by press density; continuous oscillators that glide between chords and never retrigger, so a hundred presses a second move seven gain values instead of spawning a hundred voices. |
 | `src/audio/param.js` | `cancelFrom`: stops an AudioParam's automation while keeping where it got to. `cancelScheduledValues` removes the whole ramp, elapsed part included, which live is invisible but offline erases a fade retroactively. |
-| `src/audio/backing.js` | Lookahead-scheduled backing track. Pad / bass / arpeggio / shaker unlock at 4 / 18 / 42 / 75 presses. |
+| `src/audio/backing.js` | The band: lookahead-scheduled bass, arpeggio and shaker over whatever chord the song is on. Each fades in on a continuous intensity rather than unlocking at a press count. |
 | `src/render/stage.js` | Two canvases: `keep` (never cleared, the accretion) and the frame buffer. 1400 pooled particles. |
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |

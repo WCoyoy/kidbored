@@ -36,21 +36,22 @@ export class PreschoolMode {
   }
 
   onKey(k) {
-    const { stage, audio, backing } = this.ctx
+    const { stage, audio, music } = this.ctx
     const x = k.x * stage.w
     const y = k.y * stage.h
     const hue = hueForRow(k.row, k.x)
 
     this.presses++
-    backing.bump()
+    // Free play here: the tune runs by itself and the key is the child's own
+    // part over it. Their attention is on the letters, and a melody that only
+    // moves when they happen to press would keep stalling mid-phrase.
+    music.press(k)
 
     if (k.isSpace) {
       audio.thump()
       stampBloom(stage, x, y, hue, 110)
       return
     }
-
-    audio.playNote(k.noteIndex)
 
     if (k.isLetter) {
       stampLetter(stage, x, y, hue, k.char, 64 + Math.random() * 40)
@@ -77,8 +78,7 @@ export class PreschoolMode {
 
   onPointerDown(x, y) {
     const hue = (x / this.ctx.stage.w) * 300 + 20
-    this.ctx.audio.playNote(Math.round((1 - y / this.ctx.stage.h) * 17))
-    this.ctx.backing.bump()
+    this.ctx.music.improvise(Math.round((1 - y / this.ctx.stage.h) * 17))
     stampBloom(this.ctx.stage, x, y, hue, 60)
   }
 

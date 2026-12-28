@@ -108,6 +108,7 @@ export class SongPlayer {
     this.lastPressAt = -Infinity
     this.announced = false
     this.started = false
+    this.laps = 0
     this.swell = 0
     this.lastSwellAt = now
     this.gestureSize = 0
@@ -115,6 +116,24 @@ export class SongPlayer {
     this.idle = false
     this.organ.setSwell(0, now)
     this.organ.setLevel(1, now, 0.001)
+  }
+
+  /**
+   * Start the song again from the top, keeping everything else.
+   *
+   * Distinct from reset(): the swell, the organ and the ringing notes carry
+   * over, so a new lap begins in the room the child has already built rather
+   * than in silence. Used when a lap finishes mid-session — the song is about
+   * two hundred notes, which a determined masher reaches in well under a
+   * minute, and leaving the melody finished for the rest of the session would
+   * take the tune away exactly when they had shown they wanted it.
+   */
+  replay(now = 0) {
+    this.head.reset(now)
+    this.noteCursor = 0
+    this.lastNoteAt = 0
+    this.announced = false
+    this.laps++
   }
 
   /** Position in eighths, for working out which chord is sounding. */
@@ -142,10 +161,18 @@ export class SongPlayer {
    * @returns {object|null} the melody note that sounded, or null in time mode
    *   and when a press was rate limited.
    */
-  press(now) {
+  /**
+   * Register activity that is not the tune: a mouse click, or a key in free
+   * play. Keeps the bed alive and feeds the swell without moving the melody.
+   */
+  touch(now) {
     this.started = true
     this.lastPressAt = now
     this.bumpSwell(now)
+  }
+
+  press(now) {
+    this.touch(now)
 
     if (this.mode === 'time') {
       this.head.press(now)
