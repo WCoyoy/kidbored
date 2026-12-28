@@ -1,6 +1,6 @@
 import { suite, test, assert } from './harness.js'
 import { AudioEngine } from '../src/audio/engine.js'
-import { Backing, JOINS } from '../src/audio/backing.js'
+import { Backing, JOINS, PROGRESSION } from '../src/audio/backing.js'
 import { FADE_IN } from '../src/music/layer.js'
 import { midiToFreq } from '../src/audio/scales.js'
 
@@ -94,8 +94,8 @@ suite('backing track — the band follows the playing', () => {
     assert.equal(seen[100], 3, 'the band is never complete')
     assert.deepEqual(
       Object.keys(JOINS).sort((a, c) => JOINS[a] - JOINS[c]),
-      ['bass', 'arp', 'shaker'],
-      'the instruments do not join bass, then arpeggio, then shaker',
+      ['pad', 'bass', 'arp', 'shaker'],
+      'the instruments do not join pad, bass, arpeggio, shaker',
     )
   })
 
@@ -123,6 +123,29 @@ suite('backing track — the band follows the playing', () => {
     assert.close(b.levels().bass, 0.5, 1e-9)
     b.setIntensity(JOINS.bass + FADE_IN)
     assert.equal(b.levels().bass, 1)
+  })
+
+  test('under a song it leaves the pad off and takes the chord it is given', async () => {
+    // The organ is holding the harmony there; a sawtooth pad on top is mud.
+    const b = new Backing(await engine(), { standalone: false })
+    b.setIntensity(1)
+    assert.equal(b.levels().pad, 0, 'the pad is doubling the organ')
+    b.setChord(41)
+    assert.equal(b.rootFor(0), 41)
+    assert.equal(b.rootFor(8), 41, 'it drifted onto a chord of its own')
+  })
+
+  test('on its own it plays the pad and its original C\u2013Am\u2013F\u2013G loop', async () => {
+    const b = new Backing(await engine(), { standalone: true })
+    b.setIntensity(1)
+    assert.gt(b.levels().pad, 0, 'the original pad is missing')
+    assert.deepEqual([0, 8, 16, 24, 32].map((s2) => b.rootFor(s2)), [...PROGRESSION, PROGRESSION[0]])
+  })
+
+  test('standing alone, it ignores a chord pushed at it from outside', async () => {
+    const b = new Backing(await engine(), { standalone: true })
+    b.setChord(60)
+    assert.equal(b.rootFor(0), PROGRESSION[0], 'its own loop was overridden')
   })
 
   test('it plays the chord it was given, not one of its own', async () => {

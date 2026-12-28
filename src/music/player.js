@@ -4,6 +4,7 @@ import { PressPlayhead, DEFAULT_NOTES_PER_SECOND } from './press-playhead.js'
 import { chordTonesBelow } from './pitch.js'
 import { Organ } from './organ.js'
 import { cancelFrom } from '../audio/param.js'
+import { decayToward, gestureBump } from './swell.js'
 import { midiToFreq } from '../audio/scales.js'
 
 /**
@@ -257,7 +258,7 @@ export class SongPlayer {
       : 0
     this.lastGestureAt = now
 
-    const bump = this.swellPerPress * (1 + this.gestureSize * this.gestureBoost)
+    const bump = gestureBump(this.swellPerPress, this.gestureSize, this.gestureBoost)
     this.swell = Math.min(1, Math.max(this.swell, this.swellFloor) + bump)
     this.organ.setSwell(this.swell, now)
   }
@@ -274,7 +275,7 @@ export class SongPlayer {
     this.lastSwellAt = now
     if (dt > 0 && this.swell > 0) {
       const floor = this.started ? this.swellFloor : 0
-      this.swell = floor + (this.swell - floor) * Math.exp(-dt / this.swellTau)
+      this.swell = decayToward(this.swell, floor, dt, this.swellTau)
       this.organ.setSwell(this.swell, now)
     }
     this.followIdle(now)

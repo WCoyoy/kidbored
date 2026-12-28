@@ -87,11 +87,14 @@ cancel it, so they can't pass just because the hold never started.
 | `src/input/keys.js` | Maps a physical key to a screen position *and* a scale degree. Left key → left of screen → low note. This spatial honesty is the one thing a pre-verbal kid can actually learn here. |
 | `src/audio/scales.js` | C major pentatonic. No two notes clash, so mashing twelve keys still sounds deliberate. |
 | `src/audio/engine.js` | Synthesised bell voices, capped at 14 with oldest-stolen, compressed. No audio files. Strike → ring → release, so a note billed as 1.6s is audible for 1.5s of it. |
+| `src/music/groove.js` | The first version's music as its own choice: the C–Am–F–G loop, the band, and a bell for every key — with the build fixed and the idle fade added. |
+| `src/music/silent.js` | No music, as a null object. The flag version was wrong: the app skipped `start()` but modes still called `press()`, so Quiet was not quiet. |
+| `src/music/swell.js` | The two formulas behind "how hard is this being played", shared so the song and the groove cannot drift apart. |
 | `src/music/music.js` | Everything a session hears, in one place: the song, the organ under it, the band around it. Modes talk to this rather than to the engine and the backing separately. |
 | `src/music/layer.js` | The shared fade curve, and `arcCeiling` / `bandIntensity` — how much band the song has earned so far, times how hard they are playing now. |
 | `src/music/organ.js` | A drawbar organ bed. Seven ranks, drawn out by press density; continuous oscillators that glide between chords and never retrigger, so a hundred presses a second move seven gain values instead of spawning a hundred voices. |
 | `src/audio/param.js` | `cancelFrom`: stops an AudioParam's automation while keeping where it got to. `cancelScheduledValues` removes the whole ramp, elapsed part included, which live is invisible but offline erases a fade retroactively. |
-| `src/audio/backing.js` | The band: lookahead-scheduled bass, arpeggio and shaker over whatever chord the song is on. Each fades in on a continuous intensity rather than unlocking at a press count. |
+| `src/audio/backing.js` | The band: lookahead-scheduled pad, bass, arpeggio and shaker. `standalone` decides who owns the harmony — its own C–Am–F–G loop with the pad, or a chord handed in by a song with the pad left off. Each instrument fades in on a continuous intensity rather than unlocking at a press count. |
 | `src/render/stage.js` | Two canvases: `keep` (never cleared, the accretion) and the frame buffer. 1400 pooled particles. |
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |

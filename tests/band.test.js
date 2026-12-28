@@ -1,5 +1,7 @@
 import { suite, test, assert, spy } from './harness.js'
 import { Music, LAP_GAP } from '../src/music/music.js'
+import { Groove } from '../src/music/groove.js'
+import { Silent } from '../src/music/silent.js'
 import { Backing, JOINS } from '../src/audio/backing.js'
 import { arcCeiling, bandIntensity } from '../src/music/layer.js'
 import { validateSong } from '../src/music/song.js'
@@ -20,7 +22,10 @@ function stubEngine() {
   const wet = ctx.createGain()
   dry.connect(ctx.destination)
   wet.connect(ctx.destination)
-  return { ctx, destinationPair: [dry, wet], playFreq: spy(), fanfare: spy() }
+  return {
+    ctx, destinationPair: [dry, wet],
+    playFreq: spy(), fanfare: spy(), playNote: spy(), thump: spy(),
+  }
 }
 
 const music = (over = {}) => new Music(stubEngine(), greensleeves, over)
@@ -223,5 +228,153 @@ suite('music — pausing and restarting', () => {
     assert.equal(m.backing.intensity, 0)
     assert.equal(m.progress, 0)
     assert.equal(m.intensity, 0, 'a restarted session would open with the band already going')
+  })
+})
+
+suite('the groove — the original music, as its own choice', () => {
+  const groove = (over = {}) => new Groove(stubEngine(), over)
+
+  test('a key rings the bell it always did', () => {
+    const g = groove()
+    g.press({ noteIndex: 7, isSpace: false }, 0)
+    assert.equal(g.engine.playNote.count(), 1, 'the key made no sound')
+    assert.equal(g.engine.playNote.calls[0][0], 7, 'the key lost its pitch')
+  })
+
+  test('space still thumps', () => {
+    const g = groove()
+    g.press({ noteIndex: 0, isSpace: true }, 0)
+    assert.equal(g.engine.thump.count(), 1)
+    assert.equal(g.engine.playNote.count(), 0, 'space got a pitch as well as a thump')
+  })
+
+  test('it runs its own loop and its own pad', () => {
+    const g = groove()
+    assert.ok(g.backing.standalone, 'the groove is not standing alone')
+    g.backing.setIntensity(1)
+    assert.gt(g.backing.levels().pad, 0, 'the original pad is missing')
+  })
+
+  test('nothing plays before a key is touched', () => {
+    const g = groove({ arcSource: () => 1 })
+    assert.equal(g.intensity, 0)
+  })
+
+  test('it builds across a scene, not just with how hard they play', () => {
+    // With no song to measure, the destination is the one the app already
+    // had: the garden being grown. Each scene is a build, and the celebration
+    // at the end of it is an arrival.
+    let progress = 0
+    const g = groove({ arcSource: () => progress })
+    let t = 0
+    for (let i = 0; i < 20; i++) { g.press(null, t); t += 0.21 }
+    const early = g.intensity
+    progress = 1
+    g.update(t)
+    assert.gt(g.intensity, early * 1.8,
+      `the same playing gave ${early.toFixed(2)} early and ${g.intensity.toFixed(2)} at the end of a scene`)
+  })
+
+  test('playing harder still does something at any point in a scene', () => {
+    let progress = 0.5
+    const gentle = groove({ arcSource: () => progress })
+    const hard = groove({ arcSource: () => progress })
+    let t = 0
+    for (let i = 0; i < 30; i++) { gentle.press(null, t); t += 1.0 }
+    let u = 0
+    for (let i = 0; i < 30; i++) { hard.press(null, u); u += 0.21 }
+    gentle.update(t)
+    hard.update(u)
+    assert.gt(hard.intensity, gentle.intensity, 'hard and gentle playing sound the same')
+  })
+
+  test('it fades out when nobody is playing, and comes back', () => {
+    const g = groove({ arcSource: () => 1 })
+    g.press(null, 0)
+    g.update(1)
+    assert.gt(g.intensity, 0)
+    g.update(g.idleAfter + 2)
+    assert.ok(g.idle, 'it never went idle')
+    assert.equal(g.intensity, 0, 'the band grooved on to an empty room')
+    g.press(null, g.idleAfter + 3)
+    assert.notOk(g.idle)
+    assert.gt(g.intensity, 0, 'a key did not bring it back')
+  })
+
+  test('it recedes toward its floor rather than to nothing while they pause', () => {
+    const g = groove({ arcSource: () => 1 })
+    let t = 0
+    for (let i = 0; i < 30; i++) { g.press(null, t); t += 0.21 }
+    const peak = g.swell
+    g.update(t + 5)
+    assert.lt(g.swell, peak * 0.8, 'it never eases off')
+    assert.gt(g.swell, 0, 'it dropped straight out')
+  })
+
+  test('a slap builds more than the same keys poked separately', () => {
+    const slap = groove()
+    for (let i = 0; i < 5; i++) slap.press(null, i * 0.004)
+    const pokes = groove()
+    for (let i = 0; i < 5; i++) pokes.press(null, i * 0.4)
+    assert.gt(slap.swell, pokes.swell * 1.4, 'the gesture is not being read')
+  })
+
+  test('silence and reset behave like the song\u2019s', () => {
+    const g = groove({ arcSource: () => 1 })
+    g.start()
+    g.press(null, 0)
+    g.silence()
+    assert.equal(g.backing.intensity, 0)
+    assert.equal(g.backing.timer, null, 'the scheduler kept running behind the pause screen')
+
+    g.reset(5)
+    assert.equal(g.swell, 0)
+    assert.equal(g.intensity, 0, 'a restarted session would open with the band going')
+  })
+
+  test('it survives having no sense of destination at all', () => {
+    const g = groove()
+    g.press(null, 0)
+    assert.equal(g.progress, 1, 'with no arc source it should simply play full')
+    assert.gt(g.intensity, 0)
+  })
+})
+
+suite('silence — the null object has to keep up', () => {
+  // A missing method here is a crash in a parent's session, and nothing else
+  // would catch it: the modes call whichever music they were handed.
+  const USED_BY_THE_APP = [
+    'press', 'improvise', 'update', 'start', 'stop', 'reset', 'silence',
+  ]
+
+  test('it answers everything the app asks of the music', () => {
+    const s = new Silent()
+    for (const name of USED_BY_THE_APP) {
+      assert.equal(typeof s[name], 'function', `Silent has no ${name}()`)
+    }
+    for (const name of ['intensity', 'progress', 'laps']) {
+      assert.equal(typeof s[name], 'number', `Silent has no ${name}`)
+    }
+  })
+
+  test('the real music answers the same things, so the set is honest', () => {
+    for (const real of [new Music(stubEngine(), greensleeves), new Groove(stubEngine())]) {
+      for (const name of USED_BY_THE_APP) {
+        assert.equal(typeof real[name], 'function',
+          `${real.constructor.name} has no ${name}() — the Silent interface is out of date`)
+      }
+    }
+  })
+
+  test('calling any of it makes nothing and throws nothing', () => {
+    const s = new Silent()
+    assert.equal(s.press({ noteIndex: 3, isSpace: false }), null)
+    s.improvise(4)
+    s.update()
+    s.start()
+    s.stop()
+    s.reset()
+    s.silence()
+    assert.equal(s.intensity, 0)
   })
 })
