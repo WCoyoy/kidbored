@@ -4,6 +4,7 @@ import { PressPlayhead, DEFAULT_NOTES_PER_SECOND } from './press-playhead.js'
 import { chordTonesBelow } from './pitch.js'
 import { Organ } from './organ.js'
 import { cancelFrom } from '../audio/param.js'
+import { decayToward, gestureBump } from './swell.js'
 import { midiToFreq } from '../audio/scales.js'
 
 /**
@@ -108,6 +109,7 @@ export class SongPlayer {
     this.lastPressAt = -Infinity
     this.announced = false
     this.started = false
+    this.laps = 0
     this.swell = 0
     this.lastSwellAt = now
     this.gestureSize = 0
@@ -115,6 +117,24 @@ export class SongPlayer {
     this.idle = false
     this.organ.setSwell(0, now)
     this.organ.setLevel(1, now, 0.001)
+  }
+
+  /**
+   * Start the song again from the top, keeping everything else.
+   *
+   * Distinct from reset(): the swell, the organ and the ringing notes carry
+   * over, so a new lap begins in the room the child has already built rather
+   * than in silence. Used when a lap finishes mid-session — the song is about
+   * two hundred notes, which a determined masher reaches in well under a
+   * minute, and leaving the melody finished for the rest of the session would
+   * take the tune away exactly when they had shown they wanted it.
+   */
+  replay(now = 0) {
+    this.head.reset(now)
+    this.noteCursor = 0
+    this.lastNoteAt = 0
+    this.announced = false
+    this.laps++
   }
 
   /** Position in eighths, for working out which chord is sounding. */
@@ -142,10 +162,18 @@ export class SongPlayer {
    * @returns {object|null} the melody note that sounded, or null in time mode
    *   and when a press was rate limited.
    */
-  press(now) {
+  /**
+   * Register activity that is not the tune: a mouse click, or a key in free
+   * play. Keeps the bed alive and feeds the swell without moving the melody.
+   */
+  touch(now) {
     this.started = true
     this.lastPressAt = now
     this.bumpSwell(now)
+  }
+
+  press(now) {
+    this.touch(now)
 
     if (this.mode === 'time') {
       this.head.press(now)
@@ -230,7 +258,7 @@ export class SongPlayer {
       : 0
     this.lastGestureAt = now
 
-    const bump = this.swellPerPress * (1 + this.gestureSize * this.gestureBoost)
+    const bump = gestureBump(this.swellPerPress, this.gestureSize, this.gestureBoost)
     this.swell = Math.min(1, Math.max(this.swell, this.swellFloor) + bump)
     this.organ.setSwell(this.swell, now)
   }
@@ -247,7 +275,7 @@ export class SongPlayer {
     this.lastSwellAt = now
     if (dt > 0 && this.swell > 0) {
       const floor = this.started ? this.swellFloor : 0
-      this.swell = floor + (this.swell - floor) * Math.exp(-dt / this.swellTau)
+      this.swell = decayToward(this.swell, floor, dt, this.swellTau)
       this.organ.setSwell(this.swell, now)
     }
     this.followIdle(now)

@@ -7,13 +7,13 @@ import { resolveKey, LETTER_KEYS } from '../src/input/keys.js'
 
 /**
  * Real Stage (so the canvas calls in paint.js are genuinely exercised), fake
- * audio and backing (so we can assert on what the kid hears).
+ * audio and music (so we can assert on what the kid hears).
  */
 function harnessFor(Mode) {
   const audio = { playNote: spy(), thump: spy(), fanfare: spy(), speak: spy(), fadeOut: spy() }
-  const backing = { bump: spy() }
+  const music = { press: spy(), improvise: spy() }
   const stage = new Stage(document.createElement('canvas'))
-  return { mode: new Mode({ stage, audio, backing }), audio, backing, stage }
+  return { mode: new Mode({ stage, audio, music }), audio, music, stage }
 }
 
 const key = (code) => resolveKey(new KeyboardEvent('keydown', { code, key: code.slice(-1) }))
@@ -37,18 +37,20 @@ suite('mode — shared helpers', () => {
 })
 
 suite('toddler mode', () => {
-  test('a keypress makes a sound and advances the music', () => {
-    const { mode, audio, backing } = harnessFor(ToddlerMode)
+  test('a keypress advances the music', () => {
+    const { mode, music } = harnessFor(ToddlerMode)
     mode.onKey(key('KeyA'))
-    assert.equal(audio.playNote.count(), 1)
-    assert.equal(backing.bump.count(), 1, 'backing track did not advance')
+    assert.equal(music.press.count(), 1, 'the music did not advance')
   })
 
-  test('the note played matches the key\u2019s mapped pitch', () => {
-    const { mode, audio } = harnessFor(ToddlerMode)
+  test('the key itself is handed to the music, not a pitch', () => {
+    // The press IS the next note of the tune. Playing a separate pitch
+    // alongside it, as this used to, just muddies the melody.
+    const { mode, music, audio } = harnessFor(ToddlerMode)
     const k = key('KeyL')
     mode.onKey(k)
-    assert.equal(audio.playNote.calls[0][0], k.noteIndex)
+    assert.equal(music.press.calls[0][0], k)
+    assert.equal(audio.playNote.count(), 0, 'a second voice was played over the melody')
   })
 
   test('space thumps instead of ringing', () => {
@@ -80,19 +82,26 @@ suite('toddler mode', () => {
   })
 
   test('mouse clicks also paint and count toward the scene', () => {
-    const { mode, audio, backing } = harnessFor(ToddlerMode)
+    const { mode, music } = harnessFor(ToddlerMode)
     const before = mode.presses
     mode.onPointerDown(100, 100)
     assert.equal(mode.presses, before + 1)
-    assert.equal(audio.playNote.count(), 1)
-    assert.equal(backing.bump.count(), 1)
+    assert.equal(music.improvise.count(), 1)
   })
 
   test('higher clicks play higher notes', () => {
-    const { mode, audio } = harnessFor(ToddlerMode)
+    // The mouse keeps its own part rather than driving the tune, so this
+    // spatial mapping survived the song engine landing.
+    const { mode, music } = harnessFor(ToddlerMode)
     mode.onPointerDown(50, mode.ctx.stage.h * 0.9)
     mode.onPointerDown(50, mode.ctx.stage.h * 0.1)
-    assert.lt(audio.playNote.calls[0][0], audio.playNote.calls[1][0], 'vertical pitch mapping inverted')
+    assert.lt(music.improvise.calls[0][0], music.improvise.calls[1][0], 'vertical pitch mapping inverted')
+  })
+
+  test('a click does not shove the melody along', () => {
+    const { mode, music } = harnessFor(ToddlerMode)
+    mode.onPointerDown(100, 100)
+    assert.equal(music.press.count(), 0, 'the mouse and the keyboard are fighting over the tune')
   })
 
   test('pointer trails are throttled so a fast mouse cannot flood the pool', () => {
@@ -141,7 +150,7 @@ suite('preschool mode', () => {
 
   // The stated design rule: there is no way for a four-year-old to lose.
   test('a wrong letter is never punished', () => {
-    const { mode, audio } = harnessFor(PreschoolMode)
+    const { mode, audio, music } = harnessFor(PreschoolMode)
     const wrong = LETTER_KEYS.find((k) => k.char !== mode.target)
     const target = mode.target
 
@@ -150,12 +159,12 @@ suite('preschool mode', () => {
     assert.equal(mode.hits, 0, 'score moved on a wrong answer')
     assert.equal(audio.fanfare.count(), 0, 'celebrated a wrong answer')
     assert.equal(mode.target, target, 'target changed without being found')
-    assert.equal(audio.playNote.count(), 25, 'wrong keys should still make music')
+    assert.equal(music.press.count(), 25, 'wrong keys should still make music')
     assert.gt(audio.speak.count(), 0, 'wrong keys should still name their letter')
   })
 
   test('scoring survives a long wrong-answer streak before the right one', () => {
-    const { mode, audio } = harnessFor(PreschoolMode)
+    const { mode, audio, music } = harnessFor(PreschoolMode)
     const wrong = LETTER_KEYS.find((k) => k.char !== mode.target)
     for (let i = 0; i < 50; i++) mode.onKey(wrong)
     mode.onKey(letter(mode.target))

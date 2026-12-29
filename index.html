@@ -52,13 +52,20 @@
           </div>
         </fieldset>
 
-        <label class="toggle">
-          <input type="checkbox" id="music-toggle" checked />
-          <span>
-            <strong>Background music</strong>
-            <em>More instruments join in the longer they play</em>
-          </span>
-        </label>
+        <fieldset class="group">
+          <legend>Music</legend>
+          <div class="choices" id="music-choices">
+            <button class="choice" data-music="song" aria-pressed="true">
+              <strong>A song</strong><span>Greensleeves, with an organ that grows as they play</span>
+            </button>
+            <button class="choice" data-music="groove" aria-pressed="false">
+              <strong>The groove</strong><span>The original loop and band, with a bell for every key</span>
+            </button>
+            <button class="choice" data-music="off" aria-pressed="false">
+              <strong>Quiet</strong><span>No music &mdash; painting, cheers and letters only</span>
+            </button>
+          </div>
+        </fieldset>
 
         <button id="go" class="go">Start</button>
         <p class="fineprint" id="lock-note"></p>

@@ -47,10 +47,12 @@
         await import('./press.test.js')
         await import('./sustain.test.js')
         await import('./organ.test.js')
+        await import('./band.test.js')
         await import('./keys.test.js')
         await import('./stage.test.js')
         await import('./modes.test.js')
         await import('./shell.test.js')
+        await import('./app.test.js')
         const { runAll } = await import('./harness.js')
         await runAll()
       } catch (e) {

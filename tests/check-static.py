@@ -23,9 +23,18 @@ js_files = sorted([*ROOT.glob("src/**/*.js"), *ROOT.glob("tests/**/*.js")])
 exports: dict[pathlib.Path, set[str]] = {}
 for f in js_files:
     body = f.read_text()
-    exports[f.resolve()] = set(
+    names = set(
         re.findall(r"^\s*export\s+(?:async\s+)?(?:class|function|const|let|var)\s+(\w+)", body, re.M)
     )
+    # `export { a, b as c }` and re-exports: the checker used to miss these and
+    # report a real export as missing.
+    for group in re.findall(r"^\s*export\s*\{([^}]*)\}", body, re.M):
+        for part in group.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            names.add(part.split(" as ")[-1].strip())
+    exports[f.resolve()] = names
 
 # 1. Every import resolves to a real file and a real export.
 for f in js_files:

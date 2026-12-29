@@ -235,6 +235,96 @@ of separate pokes, so a palm slam reaches the sub where polite tapping does
 not. That is the same poke-versus-slap distinction the chord thickening
 already uses, applied to the bed.
 
+### The song engine is in the app, and the band has somewhere to go (2026-12-27)
+
+Asked for as: keep the original rhythm, "because i do enjoy it", but — "my
+problem with the og rythm/music is that it feels like it's building up to
+something, but it never builds? leaves me kind of empty".
+
+That is an accurate reading of the code. Three things made it true:
+
+1. The layers unlocked at press COUNTS — pad 4, bass 18, arp 42, shaker 75.
+   A child passes 75 inside a minute, after which no amount of playing, hard
+   or gentle, could ever change the music again.
+2. The four-bar loop was I-vi-IV-V, which ends on the dominant. A dominant's
+   entire function is to promise a resolution. The loop then starts over and
+   promises it again, forever. It is a machine engineered never to arrive.
+3. There was no destination at all. A loop has no end.
+
+The groove is kept — bass, arpeggio, shaker — and now follows the song's
+chords. The pad is gone, because the organ holds the harmony and doubling it
+with a sawtooth was mud.
+
+The fix for the building is `bandIntensity(progress, swell)`. Press density
+alone cannot build to anything: it is a level, not a journey — it rises, it
+falls, and nothing is different for having happened. Progress through the song
+is one-way, so it sets the CEILING on how much band there can be, and press
+density decides how much of that is used.
+
+A first attempt made the arc a floor under press density, and measuring it
+showed why that is wrong: a child playing normally pins the swell within
+seconds, so the floor is never the larger of the two and the arc is invisible
+to exactly the person it was for. Measured after the change, at identical hard
+playing: start of the song one instrument at rms 0.0064, end of the song three
+at 0.0235 — 3.6x, and gentle playing late is bigger than hard playing early.
+
+The arrival is the song finishing. After a gap it goes round again from
+sparse, because Greensleeves is about two hundred notes and a determined
+masher reaches the end well inside a minute; leaving the melody spent for the
+rest of the session would take it away exactly when they had shown they
+wanted it.
+
+Ages map as proposed: toddler presses the tune, preschool gets free play
+because their attention is on the letters and a melody that only moves when
+they happen to press would stall mid-phrase. The mouse keeps its own part in
+both — height on screen to pitch, improvised into the current chord — rather
+than dragging the melody about.
+
+### "The original rhythm" meant the first version's music (2026-12-27)
+
+A misread on my part, worth recording. Asked to "keep the og rythm", I kept
+the groove but put it UNDER Greensleeves and changed its harmony to follow the
+song — dropping the pad and the C-Am-F-G loop, neither of which anybody had
+asked me to touch. What was meant was the music from the first version of the
+app, as itself.
+
+They are genuinely two pieces, so they are now two choices on the start
+screen rather than one blend. C major against Greensleeves' A minor is not a
+mix, it is wrong notes; one harmony has to own the session.
+
+  A song     Greensleeves, organ, band following the song's chords, no pad
+  The groove the C-Am-F-G loop, the pad, the band, a bell for every key
+  Quiet      no music; painting, cheers and letters only
+
+The groove keeps the fixes rather than only the sound: the band grows
+continuously instead of unlocking at press counts, it fades out when nobody is
+playing, and it builds toward something. With no song to measure, the
+destination is the one the app already had — the garden being grown or the
+letters being found — so each scene is a build and its celebration is the
+arrival. `Groove.arcSource` is how that gets in.
+
+Two bugs came out of mutation-testing this:
+
+- **Quiet was not quiet.** It skipped `music.start()`, but the modes go on
+  calling `music.press()` for every key, so the melody and organ played
+  anyway. Fixed with a `Silent` null object: a mode should not have to know
+  which music was chosen, so the way to make a choice silent is to hand it
+  something silent.
+- **Two app tests were vacuous.** They asserted the canvas was not black, but
+  `drawCursor` paints a glow every frame, so they passed before a single key
+  was pressed. They now measure the `keep` layer, which only the painting
+  writes.
+
+### The app had never actually been run (2026-12-27)
+
+Every test exercised a module; nothing exercised `main.js`. `app.test.js` now
+loads the real `index.html` in an iframe and plays it, and the first run found
+a bug immediately: the bare `requestPointerLock()` retry was not awaited, and
+in Chromium it returns a promise too, so a refusal became an unhandled
+rejection on the page. Pointer lock is refused for ordinary reasons — no
+gesture yet, the cooldown after Esc — none of which should put an error on a
+parent's console.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state
@@ -258,9 +348,12 @@ already uses, applied to the bed.
 - The organ glides between chords (70ms portamento). A real organ snaps. The
   glide is smoother under a toddler's chaos but may sound synthetic — worth
   hearing both.
-- `src/audio/backing.js`, the app's original four-bar loop, still exists and is
-  what the app itself plays. The organ lives in the song engine. They should
-  probably become one thing when the song engine is wired in.
+- The band's numbers are measured, not heard: `arcCeiling` 0.3 to 1.0, the
+  0.55 gentle floor in `bandIntensity`, and the join points (bass 0.22, arp
+  0.42, shaker 0.64). `LAP_GAP` of 3.2s is a guess too.
+- The band runs at a fixed 84bpm while the melody moves at the child's pace.
+  Whether that reads as a groove under free playing or as two things at once
+  is a question for ears.
 - The timer's four-second fade can land mid-phrase. Ending on a bar line would
   be tidier.
 - Nobody has heard the Greensleeves transcription. The tests prove it is

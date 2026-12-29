@@ -24,20 +24,21 @@ export class ToddlerMode {
   }
 
   onKey(k) {
-    const { stage, audio, backing } = this.ctx
+    const { stage, audio, music } = this.ctx
     const x = k.x * stage.w
     const y = k.y * stage.h
     const hue = hueForRow(k.row, k.x)
 
     this.presses++
-    backing.bump()
+    // The key IS the next note of the tune now, so there is no separate note
+    // to play alongside it; a second voice on top would only muddy it.
+    music.press(k)
 
     if (k.isSpace) {
       audio.thump()
       this.burst(x, y, hue, 26, 300)
       stampBloom(stage, x, y, hue, 120)
     } else {
-      audio.playNote(k.noteIndex)
       stampBloom(stage, x, y, hue, 42 + Math.random() * 34)
       this.burst(x, y, hue, 12, 180)
     }
@@ -62,8 +63,7 @@ export class ToddlerMode {
 
   onPointerDown(x, y) {
     const hue = (x / this.ctx.stage.w) * 300 + 20
-    this.ctx.audio.playNote(Math.round((1 - y / this.ctx.stage.h) * 17))
-    this.ctx.backing.bump()
+    this.ctx.music.improvise(Math.round((1 - y / this.ctx.stage.h) * 17))
     this.presses++
     stampBloom(this.ctx.stage, x, y, hue, 70)
     this.burst(x, y, hue, 18, 240)

@@ -1,6 +1,7 @@
 import { voiceChord } from './pitch.js'
 import { midiToFreq } from '../audio/scales.js'
 import { cancelFrom } from '../audio/param.js'
+import { fadeAbove, FADE_IN } from './layer.js'
 
 /**
  * A drawbar organ bed that grows with how hard the keyboard is being played.
@@ -35,13 +36,12 @@ export const RANKS = [
   { label: "2' super", tone: 0, octave: 2, gain: 0.02, wave: 'sine', from: 0.86 },
 ]
 
-/** How far above its threshold a rank takes to come fully in. */
-export const FADE_IN = 0.18
+/** Re-exported: the band fades its instruments in on the same curve. */
+export { FADE_IN }
 
 /** 0..1, how far a rank is drawn out at this swell. Pure, so it is testable. */
 export function rankLevel(rank, swell) {
-  if (swell <= rank.from) return 0
-  return Math.min(1, (swell - rank.from) / FADE_IN)
+  return fadeAbove(swell, rank.from)
 }
 
 /** Which ranks are sounding at all at this swell. */
