@@ -349,6 +349,16 @@ Measured at ten presses a second on a full garden: 60 frames a second at 2x,
 also with the processor slowed six times. With no graphics chip at all and the
 processor slowed four times, 32 at 1x and 5 at 2x. No old laptop has been tried.
 
+### Setup leads with the activity (2026-12-29)
+
+From `design/notes/002`. The choices are "Grow flowers" and "Find letters",
+with the ages underneath as guidance, because a parent of a three-year-old may
+well want letters. It waited until the flowers existed so the label is true.
+
+**A pause button only where it can be reached:** on a touchscreen, or when the
+browser refuses to lock the pointer. Otherwise the fading Esc hint is enough,
+since a locked mouse can never click anything. It needs a two-second hold.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state

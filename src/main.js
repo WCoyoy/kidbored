@@ -10,6 +10,8 @@ import { PreschoolMode } from './modes/preschool.js'
 import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
 import { parseMinutes, MAX_MINUTES } from './shell/duration.js'
 import { wirePause } from './shell/pause.js'
+import { holdToConfirm } from './shell/hold.js'
+import { drawSetup } from './garden/setup.js'
 
 const $ = (sel) => document.querySelector(sel)
 
@@ -18,6 +20,7 @@ const startScreen = $('#start')
 const reviewScreen = $('#review')
 const saveButton = $('#save')
 const hint = $('#hint')
+const pauseButton = $('#pause')
 const promptCard = $('#prompt')
 const promptLabel = $('#prompt-label')
 const promptLetter = $('#prompt-letter')
@@ -45,6 +48,15 @@ const cursor = { x: 0, y: 0, speed: 0 }
 /* ---------------------------------------------------------- start screen */
 
 $('#lock-note').textContent = supportNote()
+$('#tips').addEventListener('click', () => $('#help').showModal())
+
+/** Redraw the scene behind the controls. Hidden, it waits until it is shown. */
+function paintSetup() {
+  if (startScreen.hidden) return
+  drawSetup($('#setup-garden'), innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2))
+}
+paintSetup()
+window.addEventListener('resize', paintSetup)
 
 wireChoices('#age-choices', (btn) => {
   age = btn.dataset.age
@@ -183,6 +195,7 @@ async function exitToStart() {
   phase = 'idle'
   hideScreens()
   startScreen.hidden = false
+  paintSetup()
   document.body.classList.add('idle')
   if (audio) {
     // Rebuild on next start so the faded-out master gain resets cleanly.
@@ -280,6 +293,19 @@ wirePause(reviewScreen, {
   onMenu: () => void exitToStart(),
 })
 
+// Under pointer lock a mouse can never reach a button, so there it would only
+// be in the way. A finger always can, and so can a mouse the browser would not
+// lock. A hold, because the child can reach it too.
+const touchscreen = matchMedia('(any-pointer: coarse)')
+holdToConfirm(pauseButton, 2, () => {
+  if (phase === 'playing') pause()
+})
+
+function showPauseButton() {
+  const hidden = phase !== 'playing' || (Boolean(document.pointerLockElement) && !touchscreen.matches)
+  if (pauseButton.hidden !== hidden) pauseButton.hidden = hidden
+}
+
 /* ---------------------------------------------------------------- prompt */
 
 let promptShown = ''
@@ -315,10 +341,12 @@ window.addEventListener(
   { capture: true },
 )
 
-window.addEventListener('pointermove', (e) => {
-  if (phase !== 'playing') return
+/** Holding the pause button is not playing. */
+const isPlay = (e) => phase === 'playing' && !e.composedPath().includes(pauseButton)
 
-  if (document.pointerLockElement) {
+/** Under pointer lock a mouse only reports how far it moved; a finger is where it is. */
+function moveCursor(e) {
+  if (document.pointerLockElement && e.pointerType !== 'touch') {
     cursor.x += e.movementX
     cursor.y += e.movementY
   } else {
@@ -327,14 +355,21 @@ window.addEventListener('pointermove', (e) => {
   }
   cursor.x = Math.max(0, Math.min(stage.w, cursor.x))
   cursor.y = Math.max(0, Math.min(stage.h, cursor.y))
+}
+
+window.addEventListener('pointermove', (e) => {
+  if (!isPlay(e)) return
+  moveCursor(e)
   cursor.speed = Math.hypot(e.movementX || 0, e.movementY || 0) * 60
 
   if (mode) mode.onPointerMove(cursor.x, cursor.y, cursor.speed)
 })
 
 window.addEventListener('pointerdown', (e) => {
-  if (phase !== 'playing') return
+  if (!isPlay(e)) return
   e.preventDefault()
+  // A finger lands without moving there first.
+  moveCursor(e)
   if (mode) mode.onPointerDown(cursor.x, cursor.y)
 })
 
@@ -347,6 +382,7 @@ window.addEventListener('dragstart', (e) => e.preventDefault())
 
 stage.start((dt, time) => {
   showPrompt()
+  showPauseButton()
   if (phase !== 'playing') return
 
   if (mode) mode.update(dt, time)

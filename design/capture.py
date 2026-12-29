@@ -43,7 +43,7 @@ CHROME_CANDIDATES = [
 # own rather than a blanket one.
 SHOTS = [
     ("01-start-screen", "scene=start", 80,
-     "What a parent sees first. Age, session length, music, and the honest note about how good the lock can be."),
+     "What a parent sees first: the activity, session length and music. Tips and the note about the lock open from the link underneath."),
     ("02-toddler-song-early", "age=toddler&music=song&presses=14", 90,
      "Toddler + A song, about ten seconds in. The screen is still mostly empty."),
     ("03-toddler-song-full", "age=toddler&music=song&presses=120&gap=18", 300,
@@ -51,7 +51,7 @@ SHOTS = [
     ("04-toddler-groove", "age=toddler&music=groove&presses=70&gap=20", 300,
      "Toddler + The groove. Identical visuals; the difference is what you hear."),
     ("05-preschool-prompt", "age=preschool&music=song&presses=0", 22,
-     "Preschool at the start. The target letter breathes behind an empty screen — this is the clearest it ever gets."),
+     "Preschool at the start. The pause button shows in these shots because this browser refuses to lock the pointer; most families with a mouse will not see it."),
     ("05b-preschool-letters", "age=preschool&music=song&presses=30", 90,
      "Preschool after a little play. Pressed letters are stamped where the key physically sits on the keyboard."),
     ("06-preschool-full", "age=preschool&music=song&presses=110&gap=18", 150,

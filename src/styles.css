@@ -11,7 +11,7 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0d1017;
+  background: #221b4c;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -32,20 +32,31 @@ html, body {
   display: flex;
   padding: 26px 16px;
   overflow: auto;
-  background: url(doodles.svg) center / min(100%, 1480px) auto no-repeat,
-    radial-gradient(#ebdfc8 1px, transparent 1.3px) center / 22px 22px #fff9eb;
+  background: #221b4c;
 }
 .screen[hidden] { display: none; }
-.setup, .center { width: min(630px, 100%); margin: auto; text-align: center; }
+#setup-garden { position: fixed; inset: 0; width: 100%; height: 100%; }
+.setup {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(51%, 590px);
+  align-items: center;
+  gap: 5%;
+  width: min(1220px, 92%);
+  margin: auto;
+  text-align: center;
+}
+.setup header { color: #fff9ec; }
 h1 { margin: 0; }
-h1 img { display: block; width: min(352px, 80%); margin: auto; }
-.tagline { margin: 5px 0 24px; font-size: 17px; font-weight: 550; }
+h1 img { display: block; width: 91%; margin: auto; transform: translateX(-1.8%) rotate(-3deg); }
+.tagline { margin: 15px 0 6px; font-size: clamp(17px, 1.54vw, 22px); font-weight: 650; }
+.duet { display: block; width: 112%; max-width: 73vh; margin-left: 50%; transform: translateX(-50%); }
 .panel {
-  background: #fff;
-  border: 2.5px solid var(--ink);
-  border-radius: 30px;
-  box-shadow: 4px 6px var(--ink);
-  padding: 30px 34px 34px;
+  background: #fff9ec;
+  border: 3px solid var(--ink);
+  border-radius: 36px;
+  box-shadow: 0 6px #edd7b4, 0 9px 0 1px var(--ink), 0 22px 44px #0c052849;
+  padding: 32px 32px 37px;
 }
 .done-title { margin: 0; font-size: 38px; }
 .group {
@@ -95,6 +106,7 @@ button, summary { cursor: pointer; }
 #age-choices span { align-self: start; }
 #timer-choices { gap: 9px; }
 #timer-choices > * { height: 47px; border-radius: 13px; padding: 0; }
+#timer-choices [aria-pressed=true] { background: var(--accent); color: white; }
 input { appearance: textfield; }
 input::-webkit-inner-spin-button { appearance: none; }
 input::placeholder { color: var(--muted); }
@@ -131,9 +143,28 @@ input::placeholder { color: var(--muted); }
 .go svg { width: 21px; }
 .go:hover { background: #6433d2; transform: translateY(-1px); }
 .go:active { transform: translateY(3px); box-shadow: 0 1px var(--ink); }
-details, .fineprint { margin: 20px auto 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
-summary { width: fit-content; margin: auto; padding: 5px; }
-details p.fineprint { margin-top: 4px; }
+.tips {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 19px auto -6px;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: #fff9ec;
+  font-size: 15px;
+  font-weight: 650;
+}
+.tips:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tips:focus-visible, #pause:focus-visible { outline-color: #fae66d; }
+.tips svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tips span { font: bold 23px/16px system-ui; }
+.help { width: min(470px, 92%); font-size: 16px; font-weight: 500; line-height: 1.45; color: var(--ink); }
+.help::backdrop { background: #100e30ac; }
+.help h2 { margin: 0; font-size: 26px; line-height: 1.2; }
+.help p { margin: 16px 0; }
+.help .fineprint { font-size: 14px; color: var(--muted); }
+
 /* ---------- Pause and finish: the picture beside the controls ---------- */
 
 .review {
@@ -277,31 +308,43 @@ details p.fineprint { margin-top: 4px; }
   transform: rotate(12deg);
 }
 
-/* ---------- In-play hint ---------- */
+/* ---------- Ways out while playing ---------- */
 
-.hint {
+.escape {
   position: fixed;
+  top: 18px;
   right: 18px;
-  bottom: 16px;
   z-index: 5;
-  padding: 7px 13px;
-  border-radius: 9px;
-  background: rgba(0, 0, 0, 0.42);
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   pointer-events: none;
+}
+.hint {
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: #151433c4;
+  color: #fff9ec;
+  font-size: 14px;
   opacity: 1;
-  transition: opacity 1.2s ease 3.5s;
+  transition: opacity 1.2s ease 4s;
 }
 .hint.faded { opacity: 0; }
-.hint[hidden] { display: none; }
-.hint kbd {
-  padding: 1px 5px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 4px;
-  font-family: inherit;
-  font-size: 11px;
+.hint[hidden], #pause[hidden] { display: none; }
+kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; font-size: .85em; }
+#pause {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #ede6ff77;
+  border-radius: 50%;
+  background: #221943ce;
+  color: #fff9ec;
+  pointer-events: auto;
 }
+#pause::before { background: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; }
@@ -313,20 +356,35 @@ details p.fineprint { margin-top: 4px; }
   .picture canvas { max-width: 87vw; max-height: 39vh; }
   .tray { flex: none; width: min(420px, 100%); margin-top: 0; }
 }
-@media (max-width: 1030px) {
-  .screen { background-size: 1030px auto, 22px 22px; }
+@media (max-width: 1150px) {
+  .setup { grid-template-columns: minmax(0, 1fr) 53%; gap: 3%; }
+  .duet { width: 105%; }
+  .setup .panel { padding-inline: 23px; }
+  .choice strong { font-size: 16px; }
+  .choice span { font-size: 13px; }
+  #age-choices button { padding-inline: 7px; gap: 2px 7px; }
+  #age-choices [aria-pressed=true]::after { width: 16px; height: 16px; top: 5px; right: 5px; }
+}
+/* No room beside the controls: the illustration steps aside. */
+@media (max-width: 920px) {
+  .setup { display: block; width: min(100%, 540px); }
+  h1 img { width: min(330px, 77%); }
+  .setup .tagline { margin: 7px 0 22px; }
+  .duet { display: none; }
 }
 @media (max-height: 760px) {
   .screen { padding-block: 15px; }
-  h1 img { width: 250px; }
-  .tagline { margin: 1px 0 14px; }
+  .duet { max-width: 79vh; }
   .group { margin-bottom: 16px; }
   .panel { padding-block: 21px 25px; }
-  details { margin-top: 12px; }
+  .tips { margin-top: 13px; }
 }
 @media (max-width: 620px) {
-  .panel { padding: 20px 14px 24px; border-radius: 23px; }
+  .panel, .setup .panel { padding: 20px 14px 24px; border-radius: 23px; }
   .tagline { font-size: 15px; }
+  .hint { display: none; }
+  .escape { top: 10px; right: 10px; }
+  #pause { width: 42px; height: 42px; }
   .group { margin-bottom: 18px; }
   .choices, #timer-choices { gap: 6px; }
   .choice strong { font-size: 16px; }
@@ -344,7 +402,7 @@ details p.fineprint { margin-top: 4px; }
 }
 @media (max-width: 360px) {
   .screen { padding-inline: 10px; }
-  .panel { padding-inline: 10px; }
+  .setup .panel { padding-inline: 10px; }
   .choice span { font-size: 11px; }
   #timer-choices > button { font-size: 13px; }
 }

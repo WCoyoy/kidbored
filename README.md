@@ -100,6 +100,7 @@ cancel it, so they can't pass just because the hold never started.
 | `src/garden/garden.js` | What the child has made, as plants rather than paint: one per key with a count, so it can grow, relight and redraw at any size. A single repeat repaints one column; the glow follows within 160 ms. |
 | `src/garden/glow.js` | The heat map behind the flowers. Violet, pink, then amber where play concentrates, measured against the session's own spread. |
 | `src/garden/space.js` | Where each press of Space lands: a big star, pairs working outward, then glints. |
+| `src/garden/setup.js` | The scene behind the parent's controls, on its own canvas so the last picture never shows through. |
 | `src/garden/draw.js`, `sky.js` | How each thing looks. No state, so the same garden always draws the same picture. |
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
