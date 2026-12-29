@@ -1,7 +1,7 @@
 import { suite, test, assert, spy } from './harness.js'
 import { Stage } from '../src/render/stage.js'
 import { ToddlerMode } from '../src/modes/toddler.js'
-import { PreschoolMode } from '../src/modes/preschool.js'
+import { PreschoolMode, belowPrompt } from '../src/modes/preschool.js'
 import { hueForRow } from '../src/modes/mode.js'
 import { resolveKey, LETTER_KEYS } from '../src/input/keys.js'
 
@@ -215,5 +215,27 @@ suite('preschool mode', () => {
     const { mode } = harnessFor(PreschoolMode)
     mode.onKey(letter(mode.target))
     assert.match(mode.summary(), /1 letters found/)
+  })
+})
+
+suite('preschool mode — room for the prompt', () => {
+  test('no key paints in the top fifth, digits and stray keys included', () => {
+    const { mode, stage } = harnessFor(PreschoolMode)
+    const spawn = spy()
+    stage.spawn = spawn
+    const codes = ['Digit1', 'Digit5', 'Digit0', 'KeyQ', 'KeyM', 'Comma',
+      'Backquote', 'Minus', 'Equal', 'Enter', 'Slash', 'ArrowUp', 'F1', 'F5', 'F12', 'Tab']
+    for (const code of codes) {
+      spawn.calls.length = 0
+      mode.onKey(key(code))
+      assert.gt(spawn.calls[0][0].y, stage.h * 0.2, `${code} landed on the prompt`)
+    }
+  })
+
+  test('the rows move down without changing order or crowding Space', () => {
+    const ys = ['Digit1', 'KeyQ', 'KeyA', 'KeyZ'].map((c) => belowPrompt(key(c).y))
+    for (let i = 1; i < ys.length; i++) assert.gt(ys[i], ys[i - 1] + 0.1, `row ${i}`)
+    assert.close(ys[3], key('KeyZ').y, 1e-9, 'the bottom row moved')
+    assert.equal(belowPrompt(SPACE.y), SPACE.y, 'Space moved')
   })
 })
