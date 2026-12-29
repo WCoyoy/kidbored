@@ -1,0 +1,103 @@
+<!doctype html>
+<!--
+  Screenshot harness. Not for humans: design/capture.py drives it.
+
+  The app is loaded in an iframe that exactly fills the viewport, so a
+  screenshot of this page is a screenshot of the app. Driving it from the
+  outside like this means index.html needs no screenshot-only code in it.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>capturing</title>
+    <style>
+      html, body { margin: 0; padding: 0; overflow: hidden; background: #0d1017; }
+      iframe { display: block; width: 100vw; height: 100vh; border: 0; }
+    </style>
+  </head>
+  <body>
+    <iframe id="app" src="/index.html"></iframe>
+    <script>
+      const q = new URLSearchParams(location.search)
+      const frame = document.getElementById('app')
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+      frame.addEventListener('load', async () => {
+        const win = frame.contentWindow
+        const doc = frame.contentDocument
+        const click = (sel) => doc.querySelector(sel)?.click()
+        const key = (code, k) =>
+          win.dispatchEvent(new win.KeyboardEvent('keydown', { code, key: k, bubbles: true }))
+
+        /**
+         * Wait for the app to actually be in a state, never for a guessed
+         * number of milliseconds.
+         *
+         * Chrome's virtual time fast-forwards timers but not the real async
+         * work begin() awaits -- the fullscreen and pointer-lock refusals. A
+         * fixed wait therefore sometimes elapsed before `phase` became
+         * 'playing', every keypress was dropped as not-yet-started, and the
+         * shot came out an empty screen. It was a coin toss which.
+         */
+        const until = async (what, check, tries = 600) => {
+          for (let i = 0; i < tries; i++) {
+            if (check()) return true
+            await wait(10)
+          }
+          throw new Error(`timed out waiting for ${what}`)
+        }
+
+        try {
+          await until('the app to boot', () => win.kidbored && doc.querySelector('#go'))
+          if (q.get('age')) click(`#age-choices [data-age="${q.get('age')}"]`)
+          if (q.get('music')) click(`#music-choices [data-music="${q.get('music')}"]`)
+          if (q.get('minutes')) {
+            const input = doc.querySelector('#custom-min')
+            input.value = q.get('minutes')
+            input.dispatchEvent(new win.Event('input', { bubbles: true }))
+          }
+
+          if (q.get('scene') !== 'start') {
+            click('#go')
+            await until('the session to start', () => win.kidbored.phase === 'playing')
+
+            // Letters and digits spread across the keyboard, so the painting
+            // covers the screen rather than clumping in one place.
+            const codes = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('').map((c) => ['Key' + c, c.toLowerCase()])
+            const presses = Number(q.get('presses') || 0)
+            for (let i = 0; i < presses; i++) {
+              const [code, k] = codes[(i * 7) % codes.length]
+              key(code, k)
+              if (i % 9 === 8) key('Space', ' ')
+              const t = i / Math.max(1, presses)
+              win.dispatchEvent(new win.PointerEvent('pointermove', {
+                clientX: 120 + Math.sin(t * 7) * 480 + t * 420,
+                clientY: 320 + Math.cos(t * 5) * 240,
+                bubbles: true,
+              }))
+              await wait(Number(q.get('gap') || 26))
+            }
+            // Let the last frame's particles settle and the paint land.
+            await wait(500)
+          }
+
+          if (q.get('scene') === 'pause') {
+            // The app pauses when fullscreen drops. We were never in
+            // fullscreen, so announcing the change is enough.
+            doc.dispatchEvent(new win.Event('fullscreenchange'))
+            await until('the pause screen', () => win.kidbored.phase === 'paused')
+            await wait(300)
+          }
+          document.title = 'shot-ready'
+        } catch (e) {
+          // Make a failed shot impossible to mistake for a real one.
+          document.title = 'shot-failed: ' + e.message
+          document.body.insertAdjacentHTML('afterbegin',
+            `<div style="position:fixed;inset:0;background:#b00020;color:#fff;z-index:9;
+             font:700 28px system-ui;display:grid;place-items:center;text-align:center;padding:40px">
+             CAPTURE FAILED<br><span style="font-size:18px;font-weight:400">${e.message}</span></div>`)
+        }
+      })
+    </script>
+  </body>
+</html>
