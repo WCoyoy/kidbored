@@ -28,6 +28,15 @@
       frame.addEventListener('load', async () => {
         const win = frame.contentWindow
         const doc = frame.contentDocument
+        // Virtual time runs timers but starves animation frames, so the app
+        // stood still while the keys were pressed: prompts missing, and every
+        // live effect piled up unfinished. Run its frames off a timer instead.
+        let mainLoop = null
+        let running = true
+        win.requestAnimationFrame = (cb) => {
+          mainLoop = cb
+          return win.setTimeout(() => running && cb(win.performance.now()), 16)
+        }
         const click = (sel) => doc.querySelector(sel)?.click()
         const key = (code, k) =>
           win.dispatchEvent(new win.KeyboardEvent('keydown', { code, key: k, bubbles: true }))
@@ -46,12 +55,16 @@
           for (let i = 0; i < tries; i++) {
             if (check()) return true
             await wait(10)
+            // Virtual time stands still for a request, so this is what gives
+            // the browser real time to answer. Without it all the tries were
+            // over before fullscreen had even been refused.
+            await fetch('/index.html', { cache: 'no-store' })
           }
           throw new Error(`timed out waiting for ${what}`)
         }
 
         try {
-          await until('the app to boot', () => win.kidbored && doc.querySelector('#go'))
+          await until('the app to boot', () => win.kidbored && doc.querySelector('#go') && mainLoop)
           if (q.get('age')) click(`#age-choices [data-age="${q.get('age')}"]`)
           if (q.get('music')) click(`#music-choices [data-music="${q.get('music')}"]`)
           if (q.get('minutes')) {
@@ -94,12 +107,10 @@
           }
           if (q.get('scene') === 'finish') {
             // Take over the frame clock and run the timer out at once.
-            let next = null
-            win.requestAnimationFrame = (cb) => { next = cb; return 1 }
-            await until('the main loop', () => next)
+            running = false
             win.kidbored.mode.ctx.stage.draw = () => {}
             let now = win.performance.now()
-            for (let i = 0; i < 1400 && win.kidbored.phase === 'playing'; i++) next(now += 50)
+            for (let i = 0; i < 1400 && win.kidbored.phase === 'playing'; i++) mainLoop(now += 50)
             await until('the finish screen', () => win.kidbored.phase === 'done')
             await wait(300)
           }
