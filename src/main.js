@@ -59,6 +59,7 @@ customInput.addEventListener('input', () => {
   if (raw.trim() === '') {
     const active = $('#timer-choices').querySelector('.choice[aria-pressed="true"]')
     limitMinutes = active ? Number(active.dataset.min) : 10
+    if (!active) $('[data-min="10"]').setAttribute('aria-pressed', 'true')
     setCustomNote('')
     return
   }

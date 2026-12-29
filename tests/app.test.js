@@ -43,6 +43,7 @@ async function openApp() {
     return lit
   }
 
+
   const win = frame.contentWindow
   const doc = frame.contentDocument
   return {
@@ -62,6 +63,22 @@ suite('the app itself — does it open', () => {
       assert.ok(app.$('#stage'), 'no canvas')
       assert.notOk(app.$('#start').hidden, 'the start screen was not showing')
       assert.ok(app.$('#lock-note').textContent.length > 0, 'the parent was told nothing about locking')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('clearing a custom timer shows the ten-minute default again', async () => {
+    const app = await openApp()
+    try {
+      const input = app.$('#custom-min')
+      const selected = () => app.$('#timer-choices [aria-pressed="true"]')
+      input.value = '12'
+      input.dispatchEvent(new app.win.Event('input'))
+      assert.notOk(selected())
+      input.value = ''
+      input.dispatchEvent(new app.win.Event('input'))
+      assert.equal(selected().dataset.min, '10')
     } finally {
       app.close()
     }
