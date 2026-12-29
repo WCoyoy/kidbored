@@ -1,6 +1,6 @@
 import { COLORS, CIRCLE, blossom, dot, firefly, halo, pick, pollen, sparkle, star, steady, stem } from './draw.js'
 import { Glow, growth } from './glow.js'
-import { drawSky } from './sky.js'
+import { drawSky, sizeFor } from './sky.js'
 import { LAST_MARK, spaceSpot } from './space.js'
 
 /** The light may trail the tap by this much; the flower never does. */
@@ -67,7 +67,7 @@ export class Garden {
     this.w = w
     this.h = h
     this.dpr = dpr
-    this.scale = Math.min(1.35, Math.max(0.65, Math.min(w / 1280, h / 800)))
+    this.scale = sizeFor(w, h)
     this.unit = Math.min(w * 0.042, h * (this.letters ? 0.06 : 0.074))
 
     for (const canvas of [this.canvas, this.sky, this.loose]) {

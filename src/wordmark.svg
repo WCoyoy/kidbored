@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 92">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -3 425 101">
   <defs>
     <g id="letters" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path id="k" d="M44 22l5 51m24-39L48 57m10-9 21 21"/>
@@ -12,6 +12,13 @@
     </g>
   </defs>
   <g transform="translate(13 0) scale(.94 1)">
+    <use href="#letters" stroke="#181332" stroke-width="29" y="6"/>
+    <use href="#letters" stroke="#fff1d9" stroke-width="27" y="2"/>
+    <use href="#letters" stroke="#fffbee" stroke-width="27"/>
+    <g fill="#fffbee">
+      <circle cx="133" cy="49" r="12"/><circle cx="191" cy="50" r="12"/>
+      <circle cx="244" cy="52" r="12"/><circle cx="379" cy="53" r="12"/>
+    </g>
     <use href="#letters" stroke="#302943" stroke-width="21" y="3"/>
     <use href="#letters" stroke="#302943" stroke-width="21"/>
     <g stroke-width="15" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -25,4 +32,4 @@
       <use href="#last" stroke="#8ad488"/>
     </g>
   </g>
-<path d="M31 31 20 20m6 25L7 42m20 16-12 6" stroke="#302943" stroke-width="5" stroke-linecap="round"/></svg>
+<path d="M31 31 20 20m6 25L7 42m20 16-12 6" stroke="#fff2ac" stroke-width="4.5" stroke-linecap="round"/></svg>

@@ -7,12 +7,25 @@ const BRIGHT_STARS = [
   [0.674, 0.046, 5], [0.77, 0.55, 7], [0.623, 0.34, 5], [0.35, 0.57, 4], [0.82, 0.74, 6],
 ]
 
-/** The empty night garden: sky, stars, hills and a dark hedge along the bottom. */
-export function drawSky(c, w, h, scale) {
+/** During play: dark, with low hills, so the picture stands out. */
+const NIGHT = { sky: ['#18143d', '#302763', '#654587'], hills: [0.83, 0.905], stars: 0.68 }
+
+/** Behind the parent's controls: the same sky a little earlier in the evening. */
+export const DUSK = { sky: ['#211946', '#433474', '#9260a3'], hills: [0.735, 0.85], stars: 1 }
+
+/** How big to draw the small things on a window this size. */
+export const sizeFor = (w, h) => Math.min(1.35, Math.max(0.65, Math.min(w / 1280, h / 800)))
+
+/**
+ * The empty garden: sky, stars, hills and a dark hedge along the bottom.
+ *
+ * @param {(x: number, y: number) => boolean} clear whether a bright star may go there
+ */
+export function drawSky(c, w, h, scale, look = NIGHT, clear = () => true) {
   const sky = c.createLinearGradient(0, 0, 0, h)
-  sky.addColorStop(0, '#18143d')
-  sky.addColorStop(0.56, '#302763')
-  sky.addColorStop(1, '#654587')
+  sky.addColorStop(0, look.sky[0])
+  sky.addColorStop(0.56, look.sky[1])
+  sky.addColorStop(1, look.sky[2])
   c.fillStyle = sky
   c.fillRect(0, 0, w, h)
 
@@ -24,14 +37,15 @@ export function drawSky(c, w, h, scale) {
   c.globalAlpha = 1
 
   BRIGHT_STARS.forEach(([x, y, r], i) => {
-    const size = r * 0.68 * scale
+    if (!clear(x, y)) return
+    const size = r * look.stars * scale
     const color = i % 3 === 1 ? '#b7affc' : '#ffe691'
     halo(c, x * w, y * h, size * 3, color)
     sparkle(c, x * w, y * h, size, color, ((i % 3) - 1) * 0.17)
   })
 
-  hill(c, w, h, 0.83, '#443779', h * 0.29)
-  hill(c, w, h, 0.905, '#312961', -h * 0.27)
+  hill(c, w, h, look.hills[0], '#443779', h * 0.29)
+  hill(c, w, h, look.hills[1], '#312961', -h * 0.27)
   hill(c, w, h, 0.95, '#201e4c', h * 0.13)
   for (let i = 0; i < w / 21; i++) {
     leaf(c, w * steady(i + 444), h + 8, (28 + steady(i) * 99) * scale, (steady(i + 55) - 0.5) * 2,

@@ -584,3 +584,162 @@ suite('the app itself — the picture, before anyone has to leave', () => {
     }
   })
 })
+
+suite('the app itself — the parent setup screen', () => {
+  const lit = (canvas) => canvas.getContext('2d')
+    .getImageData(Math.floor(canvas.width / 2), 2, 1, 1).data[3]
+
+  test('it leads with the activity, and each one starts what it says', async () => {
+    for (const [age, name, prompt] of [['toddler', 'Grow flowers', false], ['preschool', 'Find letters', true]]) {
+      const app = await openApp()
+      try {
+        const choice = app.$(`#age-choices [data-age="${age}"]`)
+        assert.equal(choice.querySelector('strong').textContent, name)
+        choice.click()
+        assert.equal(app.doc.querySelectorAll('#age-choices [aria-pressed="true"]').length, 1)
+        app.$('#music-choices [data-music="off"]').click()
+        app.$('#go').click()
+        await delay(420)
+        assert.equal(!app.$('#prompt').hidden, prompt, `${name} started the wrong thing`)
+      } finally {
+        app.close()
+      }
+    }
+  })
+
+  test('everything fits without scrolling, on a laptop and on a phone', async () => {
+    const app = await openApp()
+    try {
+      for (const [w, h] of [[1440, 900], [1280, 665], [1024, 768], [390, 844]]) {
+        app.frame.style.width = `${w}px`
+        app.frame.style.height = `${h}px`
+        await delay(120)
+        const start = app.$('#start')
+        assert.lte(start.scrollHeight, h, `${w}x${h} scrolls`)
+        assert.lte(start.scrollWidth, w, `${w}x${h} scrolls sideways`)
+        const canvas = app.$('#setup-garden')
+        assert.close(canvas.width / canvas.height, w / h, 0.01, 'the scene was not redrawn')
+        assert.equal(lit(canvas), 255, 'the scene is blank')
+        const shown = app.win.getComputedStyle(app.$('.duet')).display !== 'none'
+        assert.equal(shown, w > 920, `the illustration at ${w}px`)
+      }
+    } finally {
+      app.close()
+    }
+  })
+
+  test('coming back after the window changed shape draws the scene to fit', async () => {
+    const app = await openApp()
+    try {
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      app.frame.style.height = '420px'
+      await delay(120)
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      app.$('[data-action="menu"]').dispatchEvent(new app.win.PointerEvent('pointerdown', { bubbles: true }))
+      await delay(2300)
+      assert.notOk(app.$('#start').hidden, 'never got back to the menu')
+      const canvas = app.$('#setup-garden')
+      assert.close(canvas.width / canvas.height, 900 / 420, 0.01)
+    } finally {
+      app.close()
+    }
+  })
+
+  test('the tips open, say how good the lock is, and close again', async () => {
+    const app = await openApp()
+    try {
+      const help = app.$('#help')
+      assert.notOk(help.open)
+      app.$('#tips').click()
+      assert.ok(help.open)
+      assert.gt(app.$('#lock-note').getBoundingClientRect().height, 0, 'the lock note is not visible')
+      help.querySelector('button').click()
+      assert.notOk(help.open)
+    } finally {
+      app.close()
+    }
+  })
+})
+
+suite('the app itself — the pause button', () => {
+  const play = async (app) => {
+    app.$('#music-choices [data-music="off"]').click()
+    app.$('#go').click()
+    await delay(420)
+  }
+  const press = (app, el, type, more = {}) => el.dispatchEvent(
+    new app.win.PointerEvent(type, { bubbles: true, cancelable: true, ...more }))
+
+  test('when the pointer is free, holding it pauses and tapping it does nothing', async () => {
+    const app = await openApp()
+    try {
+      const button = app.$('#pause')
+      assert.ok(button.hidden, 'it is on the setup screen')
+      await play(app)
+      assert.notOk(button.hidden, 'the lock was refused, and there is no button')
+
+      const { stage } = app.win.kidbored.mode.ctx
+      const before = stage.revision
+      press(app, button, 'pointerdown')
+      await delay(300)
+      press(app, button, 'pointerup')
+      assert.equal(app.win.kidbored.phase, 'playing', 'a tap paused it')
+      assert.equal(stage.revision, before, 'pressing the button planted a flower')
+
+      press(app, button, 'pointerdown')
+      await delay(2300)
+      assert.equal(app.win.kidbored.phase, 'paused')
+      await delay(60)
+      assert.ok(button.hidden, 'it is still up over the pause screen')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('with the pointer locked there is no button to look at', async () => {
+    const app = await openApp()
+    try {
+      const lock = grantPointerLock(app)
+      await play(app)
+      assert.ok(lock.held)
+      assert.equal(app.$('#pause').hidden, !app.win.matchMedia('(any-pointer: coarse)').matches)
+    } finally {
+      app.close()
+    }
+  })
+
+  test('moving the mouse leaves a trail, wherever the event lands', async () => {
+    const app = await openApp()
+    try {
+      await play(app)
+      const { garden } = app.win.kidbored.mode.ctx.stage
+      for (const [i, target] of [app.$('#stage'), app.win].entries()) {
+        await delay(40)
+        press(app, target, 'pointermove', { clientX: 200 + i * 200, clientY: 200 })
+        assert.equal(garden.marks.length, i + 1, 'the mouse left nothing behind')
+      }
+      assert.deepEqual(app.errors, [])
+    } finally {
+      app.close()
+    }
+  })
+
+  test('a finger plants its flower where it landed, locked or not', async () => {
+    for (const locked of [false, true]) {
+      const app = await openApp()
+      try {
+        if (locked) grantPointerLock(app)
+        await play(app)
+        press(app, app.$('#stage'), 'pointerdown', { pointerType: 'touch', clientX: 90, clientY: 150 })
+        const { marks } = app.win.kidbored.mode.ctx.stage.garden
+        const flower = marks.find((m) => m.flower !== undefined)
+        assert.close(flower.x * app.win.innerWidth, 90, 1)
+        assert.close(flower.y * app.win.innerHeight, 150, 1)
+      } finally {
+        app.close()
+      }
+    }
+  })
+})
