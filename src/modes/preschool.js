@@ -1,6 +1,5 @@
-import { hueForRow } from './mode.js'
+import { pulse } from './mode.js'
 import { LETTER_KEYS, ROW_TOP, ROW_BOTTOM } from '../input/keys.js'
-import { stampBloom, stampLetter, stampTrail, pressSpace } from './paint.js'
 
 const WORDS = {
   A: 'apple', B: 'ball', C: 'cat', D: 'dog', E: 'egg', F: 'fish', G: 'goat',
@@ -33,13 +32,13 @@ export function belowPrompt(y) {
  */
 export class PreschoolMode {
   label = 'Preschool'
+  letters = true
   presses = 0
   hits = 0
   target = ''
   targetSince = 0
   celebrateUntil = 0
   foundFor = 0
-  spaces = 0
   lastTrail = 0
 
   constructor(ctx) {
@@ -53,9 +52,8 @@ export class PreschoolMode {
 
   onKey(k) {
     const { stage, audio, music } = this.ctx
-    const x = k.x * stage.w
-    const y = belowPrompt(k.y) * stage.h
-    const hue = hueForRow(k.row, k.x)
+    const spot = stage.garden.press(k, belowPrompt(k.y))
+    pulse(stage, spot)
 
     this.presses++
     // Free play here: the tune runs by itself and the key is the child's own
@@ -65,39 +63,30 @@ export class PreschoolMode {
 
     if (k.isSpace) {
       audio.thump()
-      pressSpace(stage, ++this.spaces)
       return
     }
 
     if (k.isLetter) {
-      stampLetter(stage, x, y, hue, k.char, 64 + Math.random() * 40)
-      stage.spawn({ x, y, shape: 'text', text: k.char, size: 90, hue, maxLife: 0.9, light: 78 })
-
       // A found letter stays up for a moment. Pressing it again in that time
       // is just another letter, not a second find.
       if (k.char === this.target && !this.prompt.found) {
-        this.hit(k, x, y)
+        this.hit(k, spot.x, spot.y)
       } else {
         audio.speak(k.char)
       }
-    } else {
-      stampBloom(stage, x, y, hue, 40)
-      stage.spawn({ x, y, shape: 'ring', size: 26, hue, maxLife: 0.6, light: 72 })
     }
   }
 
-  onPointerMove(x, y, speed) {
+  onPointerMove(x, y) {
     const now = performance.now()
     if (now - this.lastTrail < 16) return
     this.lastTrail = now
-    const hue = (x / this.ctx.stage.w) * 300 + 20
-    stampTrail(this.ctx.stage, x, y, hue, 12 + Math.min(speed * 0.05, 24))
+    this.ctx.stage.garden.trail(x, y)
   }
 
   onPointerDown(x, y) {
-    const hue = (x / this.ctx.stage.w) * 300 + 20
     this.ctx.music.improvise(Math.round((1 - y / this.ctx.stage.h) * 17))
-    stampBloom(this.ctx.stage, x, y, hue, 60)
+    pulse(this.ctx.stage, this.ctx.stage.garden.click(x, y))
   }
 
   update(dt, time) {

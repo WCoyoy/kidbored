@@ -28,19 +28,22 @@ async function openApp() {
   await delay(260)
 
   /**
-   * Lit pixels on the KEEP layer — what the child has actually made.
+   * Pixels of the PICTURE that are no longer empty sky — what the child has
+   * actually made.
    *
    * Counting them on the visible canvas was useless: drawCursor paints a glow
-   * every frame, so "the canvas is not black" was true before a single key was
-   * ever pressed. The keep layer is only ever written by the painting itself.
+   * every frame, so "something is drawn" was true before a single key was
+   * ever pressed. Only the garden ever writes to this one.
    */
   const painted = () => {
-    const keep = frame.contentWindow.kidbored?.mode?.ctx?.stage?.keep
-    if (!keep || !keep.width) return 0
-    const { data } = keep.getContext('2d').getImageData(0, 0, keep.width, keep.height)
-    let lit = 0
-    for (let i = 3; i < data.length; i += 4 * 53) if (data[i] > 8) lit++
-    return lit
+    const garden = frame.contentWindow.kidbored?.mode?.ctx?.stage?.garden
+    if (!garden) return 0
+    const read = (canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+    const now = read(garden.canvas)
+    const empty = read(garden.sky)
+    let changed = 0
+    for (let i = 0; i < now.length; i += 4) if (Math.abs(now[i] - empty[i]) > 12) changed++
+    return changed
   }
 
   /** Mean relative luminance of a patch of the visible canvas. */
@@ -268,6 +271,8 @@ suite('the app itself — does it play', () => {
       const was = mode.target
       app.key('Key' + was, was.toLowerCase())
       await delay(200)
+      const { garden } = mode.ctx.stage
+      assert.equal(garden.plants.get('Key' + was).label, was, 'its flower does not carry the letter')
       assert.equal(letter.textContent, was, 'the found letter vanished at once')
       assert.ok(card.classList.contains('found'), 'nothing marked it as found')
       await delay(900)
@@ -531,6 +536,21 @@ suite('the app itself — the picture, before anyone has to leave', () => {
       assert.notOk(save.disabled, 'the new flower cannot be saved')
       save.click()
       assert.equal(app.downloads.length, 2)
+    } finally {
+      app.close()
+    }
+  })
+
+  test('Save sends the picture on the screen, even if the window changed since', async () => {
+    const app = await begin()
+    try {
+      app.pause()
+      const framed = app.$('#picture canvas').toDataURL()
+      app.frame.style.height = '420px'
+      await delay(150)
+      assert.ok(app.win.kidbored.mode.ctx.stage.toPNG() !== framed, 'the resize never happened')
+      app.$('#save').click()
+      assert.ok(app.downloads[0].href === framed, 'Save sent a different picture')
     } finally {
       app.close()
     }
