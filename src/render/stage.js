@@ -82,7 +82,17 @@ export class Stage {
     return p
   }
 
-  start(update) {
+  /**
+   * @param {(dt: number, time: number) => void} update   simulate: spawn, count, decide
+   * @param {(dt: number, time: number) => void} [overlay] draw on top of the finished frame
+   *
+   * The two phases exist because there was no way to draw anything that is
+   * not baked into `keep` or spawned as a particle. draw() opens by filling
+   * the whole canvas, so anything a caller painted during update() was wiped
+   * on the very next line -- which is why preschool's target letter and the
+   * mouse glow were never once visible in the app.
+   */
+  start(update, overlay = null) {
     const loop = (now) => {
       const dt = this.last ? Math.min((now - this.last) / 1000, 0.05) : 0.016
       this.last = now
@@ -90,6 +100,7 @@ export class Stage {
       update(dt, now / 1000)
       this.step(dt)
       this.draw()
+      if (overlay) overlay(dt, now / 1000)
 
       this.raf = requestAnimationFrame(loop)
     }

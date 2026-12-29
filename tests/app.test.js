@@ -43,11 +43,42 @@ async function openApp() {
     return lit
   }
 
+  /** Mean relative luminance of a patch of the visible canvas. */
+  const lumOf = (fx, fy, fw, fh) => {
+    const canvas = frame.contentDocument.querySelector('#stage')
+    const ctx = canvas.getContext('2d')
+    const d = ctx.getImageData(
+      Math.round(canvas.width * fx), Math.round(canvas.height * fy),
+      Math.round(canvas.width * fw), Math.round(canvas.height * fh),
+    ).data
+    let sum = 0
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+      n++
+    }
+    return sum / n
+  }
+  /** Brightest pixel in a patch. Robust to the shape of whatever is drawn. */
+  const peakLumOf = (fx, fy, fw, fh) => {
+    const canvas = frame.contentDocument.querySelector('#stage')
+    const ctx = canvas.getContext('2d')
+    const d = ctx.getImageData(
+      Math.round(canvas.width * fx), Math.round(canvas.height * fy),
+      Math.round(canvas.width * fw), Math.round(canvas.height * fh),
+    ).data
+    let peak = 0
+    for (let i = 0; i < d.length; i += 4) {
+      peak = Math.max(peak, 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2])
+    }
+    return peak
+  }
+  const contrast = (a, b) => (a + 0.05) / (b + 0.05)
 
   const win = frame.contentWindow
   const doc = frame.contentDocument
   return {
-    win, doc, errors, frame, painted,
+    win, doc, errors, frame, painted, lumOf, peakLumOf, contrast,
     $: (sel) => doc.querySelector(sel),
     key: (code, key) => win.dispatchEvent(new win.KeyboardEvent('keydown', { code, key, bubbles: true })),
     close: () => frame.remove(),
@@ -208,6 +239,64 @@ suite('the app itself — does it play', () => {
       assert.ok(app.$('#start').hidden)
       // The point of Quiet is the picture, so that still has to happen.
       assert.gt(app.painted(), 0, 'Quiet painted nothing either')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('the preschool target letter is actually on the screen', async () => {
+    // It never was. The stage clears the canvas between update() and the end
+    // of the frame, so the prompt was painted and erased every frame and the
+    // child was asked to find a letter that was never drawn. Measured 1.00:1
+    // against the background — identical pixels — until the overlay phase.
+    const app = await openApp()
+    try {
+      app.$('#age-choices [data-age="preschool"]').click()
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(520)
+
+      // Park the pointer in a corner first. The cursor glow starts dead
+      // centre, which is exactly where the prompt is — measuring the middle
+      // without moving it measures the glow and passes with no prompt at all.
+      const canvas = app.$('#stage')
+      app.win.dispatchEvent(new app.win.PointerEvent('pointermove', {
+        clientX: canvas.clientWidth * 0.95, clientY: canvas.clientHeight * 0.95, bubbles: true,
+      }))
+      await delay(160)
+
+      const background = app.peakLumOf(0.3, 0.02, 0.4, 0.08)
+      const prompt = app.peakLumOf(0.3, 0.33, 0.4, 0.34)
+      const ratio = app.contrast(prompt, background)
+      assert.gt(ratio, 1.2,
+        `the target letter is at ${ratio.toFixed(3)}:1 against the background — invisible`)
+    } finally {
+      app.close()
+    }
+  })
+
+  test('the mouse glow follows the pointer and can be seen', async () => {
+    // Same bug: drawn during update(), erased by the stage's own clear.
+    const app = await openApp()
+    try {
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+
+      // In CSS pixels, against the canvas's own size — the iframe is not the
+      // 1440x900 the screenshots use, and a hardcoded point lands off-stage
+      // where the cursor is clamped to the edge.
+      const canvas = app.$('#stage')
+      const at = { x: canvas.clientWidth * 0.3, y: canvas.clientHeight * 0.6 }
+      app.win.dispatchEvent(new app.win.PointerEvent('pointermove', {
+        clientX: at.x, clientY: at.y, bubbles: true,
+      }))
+      await delay(140)
+
+      const under = app.lumOf(0.3 - 0.035, 0.6 - 0.05, 0.07, 0.1)
+      const away = app.lumOf(0.75, 0.08, 0.07, 0.1)
+      assert.gt(app.contrast(under, away), 1.3,
+        `no glow under the pointer: ${app.contrast(under, away).toFixed(2)}:1`)
     } finally {
       app.close()
     }

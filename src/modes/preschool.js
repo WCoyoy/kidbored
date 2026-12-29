@@ -107,7 +107,15 @@ export class PreschoolMode {
         light: 72,
       })
     }
+  }
 
+  /**
+   * Drawn on top of the finished frame, not during update(): the stage wipes
+   * the canvas between the two, so this used to be painted and immediately
+   * erased every frame -- the child was being asked to find a letter that was
+   * never on screen.
+   */
+  overlay() {
     this.drawPrompt()
   }
 
@@ -148,7 +156,7 @@ export class PreschoolMode {
     this.targetSince = time
   }
 
-  /** Drawn live each frame onto the transient layer, not baked into `keep`. */
+  /** Live each frame onto the transient layer, never baked into `keep`. */
   drawPrompt() {
     const { ctx, w, h } = this.ctx.stage
     const breathe = 1 + Math.sin(this.pulse * 2) * 0.03
