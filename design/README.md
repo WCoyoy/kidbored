@@ -25,10 +25,16 @@ both age modes early and late in a session, the pause screen and quiet mode.
 GitHub shows PNGs if you click one.
 **[screenshots/MANIFEST.md](./screenshots/MANIFEST.md)** says what each one is.
 
-**Check the date at the top of the manifest.** These are generated from the
-real app, so they are accurate for the version named there and can quietly
-fall behind after that. If the date looks old, say so in a note and they will
-be regenerated — it takes about a minute.
+**Check whether they are still current.** They are generated from the real
+app, so they are accurate for the version named in the manifest and can
+quietly fall behind after that. If you have the repo:
+
+```bash
+python3 design/capture.py --check
+```
+
+It says plainly whether the screenshots still match the app. If you do not
+have the repo, just say so in a note — regenerating takes about a minute.
 
 ### Running it yourself
 
@@ -117,5 +123,17 @@ It drives the real `index.html` in headless Chrome, so a shot cannot drift
 from what the app does — it is what the app did, a minute ago. `MANIFEST.md`
 records the commit it came from and warns if the working tree was dirty, so a
 stale or unrepresentative set is visible rather than quietly misleading.
+
+Check without regenerating:
+
+```bash
+python3 design/capture.py --check
+```
+
+The manifest records a content fingerprint of `src/` and `index.html` rather
+than only a commit hash, because merging by rebase rewrites commit hashes and
+the stamp then named an orphaned commit that meant nothing to a reader. Tree
+ids are content-addressed, so the fingerprint differs exactly when the app
+differs — which is the question being asked.
 
 Adding a shot means one line in the `SHOTS` list in `capture.py`.
