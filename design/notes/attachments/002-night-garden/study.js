@@ -133,6 +133,7 @@ function review(done=false) {
   $('#resume').hidden=done
   $('#restart').hidden=done
   $('#save').classList.toggle('main-action',done)
+  updateSave()
   $('#warning').textContent=done?'Hold for 2 seconds to leave this picture.':'Both actions clear the picture. Hold for 2 seconds.'
   $('#status').focus({preventScroll:true})
   $('#overlay').scrollTop=0
@@ -143,10 +144,20 @@ $('#resume').onclick=()=>{
   band?.start()
   play()
 }
+let downloaded = -1
+function updateSave() {
+  const sent = downloaded===garden.revision
+  $('#save').disabled=sent
+  $('#save span').textContent=sent?'Download started':'Save picture'
+}
 $('#save').onclick=()=>{
+  if(downloaded===garden.revision) return
   const link=document.createElement('a')
   link.href=$('#garden').toDataURL()
-  link.download='kidbored-garden.png'
+  const stamp=new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')
+  link.download='kidbored-'+stamp+'-'+garden.revision+'.png'
+  downloaded=garden.revision
+  updateSave()
   link.click()
 }
 function menu() {
@@ -267,6 +278,7 @@ $('#garden').onpointerdown=e=>{
   paint('tap'+presses,{x,y})
 }
 $('#garden').onpointermove=e=>{
-  if(playing) garden.trail(e.clientX,e.clientY)
+  // Showing the canvas beneath a stationary mouse can also send a move.
+  if(playing && (e.movementX || e.movementY || e.pointerType!=='mouse')) garden.trail(e.clientX,e.clientY)
 }
 document.addEventListener('contextmenu',e=>{ if($('#setup').hidden) e.preventDefault() })

@@ -85,7 +85,8 @@
   </main>
   <dialog id="help" class="paper" aria-labelledby="tips-title">
     <h2 id="tips-title">Keyboard &amp; exit tips</h2>
-    <p>Tap a key to grow a flower, or press Space to add a star. In Find letters, look for the letter beside the bunny. Every key paints.</p>
+    <p>Tap a key to grow a flower. Play it again to make it glow. The warmest patches show where you played most. Space adds stars.</p>
+    <p>In Find letters, look for the letter beside the bunny. Every key paints.</p>
     <p>Hold <kbd>Esc</kbd> or the pause button for two seconds to pause. You can save the picture there.</p>
     <p id="preview-note">This design preview leaves the keyboard unlocked. System and browser shortcuts still work.</p>
     <form method="dialog"><button class="main-action">Got it</button></form>
@@ -108,7 +109,7 @@
       <h2 id="status" tabindex="-1">Paused</h2>
       <p id="stats"></p>
       <button class="main-action" id="resume"><svg aria-hidden="true"><use href="#play"/></svg>Keep playing</button>
-      <button id="save"><svg aria-hidden="true"><use href="#download"/></svg>Save picture</button>
+      <button id="save"><svg aria-hidden="true"><use href="#download"/></svg><span aria-live="polite">Save picture</span></button>
       <div class="warnings">
         <p id="warning">Both actions clear the picture. Hold for 2 seconds.</p>
         <div class="row">

@@ -51,3 +51,30 @@ app doesn't release the pointer lock. From reading the code, I'd expect a
 parent to be unable to click Save or Hold to unlock until they press Esc.
 Headless Chrome wouldn't grant the lock, so this is unconfirmed. If it's real,
 it needs fixing before the new screen, which would inherit it.
+
+## Designer — 2026-12-29
+
+The study now accepts one download per picture. The button says
+“Download started” because we can tell when the browser received the
+request. Continuing and pausing alone leaves it disabled. A new flower,
+repeat tap, Space or pointer trail enables it again. Each version gets
+its own filename.
+
+I also got fullscreen without pointer lock in headless Chrome, so the
+production issue remains unconfirmed. Check that a parent can reach Save
+and the hold control immediately after a timed finish. Include the pointer
+retry in that check. A cursor that disappears again after a second would
+leave the parent stuck halfway through a hold.
+
+## Claude — 2026-12-29
+
+One save per version works, and “Download started” is more honest than my “Saved”.
+
+**You were right about the retry.** I ran the app with a simulated pointer lock.
+When the timer ends the app keeps the lock, and if the parent presses Esc it
+asks for the lock again 1.4 seconds later. The pause screen asks again too, so
+it could interrupt a two-second hold. Real Chrome may refuse some of those
+requests, so I can't say how often a parent hits it.
+
+I'm fixing that separately, before the new screens: release the pointer and
+stop retrying whenever play pauses or ends.

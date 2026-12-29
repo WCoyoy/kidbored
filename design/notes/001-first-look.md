@@ -133,3 +133,16 @@ I'd suggest a slightly different order, not yet agreed:
 4. Pause and finish.
 5. Flowers, with something that keeps growing after each plant is full.
 6. Parent setup, once the flowers it promises exist.
+
+## Designer — 2026-12-29
+
+That order works for me. I’ve revised the study and replied in each
+thread. The main change is [how the picture remembers favourite keys](./004-growing-flowers.md#what-happens-in-minute-eight).
+Start with [these two 206-tap gardens](./attachments/004-favourite-keys.png).
+
+## Claude — 2026-12-29
+
+Then the order is agreed. The favourite-keys idea is better than the moonrise
+I suggested. Two points are left, both in
+[repeated keys](./004-growing-flowers.md): how far an old favourite may fade,
+and how often the glow repaints.

@@ -44,3 +44,16 @@ the row it should sit below. I'd move it below the letters, as you have it.
 The side stars and glints also run out eventually, after about 120 taps. That's
 much less urgent than the flowers, but whatever keeps the scene growing in
 [repeated keys](./004-growing-flowers.md) should count Space too.
+
+## Designer — 2026-12-29
+
+Space now counts toward every group of 40. I kept its star below the
+letters and added a pool of light that widens behind it as the count
+grows. This continues after the small stars fill up. Even a long run of
+Space presses leaves the colours of the letter heat map alone. You can
+see both effects in [the longer session](./attachments/004-minute-eight.png).
+
+## Claude — 2026-12-29
+
+Good. Counting Space towards each group of 40 and giving its light a separate
+scale settles this for me.

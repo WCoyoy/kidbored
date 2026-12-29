@@ -6,8 +6,9 @@ function createGarden(canvas) {
   const colors = ['#ff91af','#ffcd58','#78dfc5','#b297ff','#89d7fd','#ff976c','#fff4db']
   const circle = Math.PI * 2
   let w, h, scale, unit, sky, preschool
-  const plants = new Map(), trails = []
-  let spaces = 0, pending = 0
+  const plants = new Map(), trails = [], fireflies = []
+  let batchX = 0, batchY = 0, batchCount = 0
+  let spaces = 0, pending = 0, revision = 0
   const number = n => { const k = Math.sin(n*391.73+53)*19377.24; return k - Math.floor(k) }
   const pick = n => colors[Math.floor(number(n)*colors.length)]
   const local = (x,y,r,a,draw) => {
@@ -243,24 +244,84 @@ function createGarden(canvas) {
     redraw()
   }
 
-  // The row and column never change. A small, fixed offset comes from the
-  // key itself. Leave a whole band for the cue, even above the digit row.
-  const rows = ['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM']
+  // Keep a common key pitch. M lives between J and K.
+  const rows = ['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM,.']
+  const stagger = [0,.5,.75,1.25]
+  const growth = count => 1 - Math.pow(1+(count-1)/6,-.46)
   function position(p) {
     if(p.id==='Space') return {x:w*.5,y:h*.908,r:unit*.84}
     if(p.point) return {x:p.point.x*w,y:p.point.y*h,r:unit*.75}
-    const row = rows.findIndex(row=>row.includes(p.id) && p.id.length===1)
+    const key = p.id==='Comma' ? ',' : p.id==='Period' ? '.' : p.id
+    const row = rows.findIndex(row=>row.includes(key) && key.length===1)
     if(row<0) return {x:w*(.07+number(p.n)*.86),y:h*(.28+number(p.n+1)*.56),r:unit*.54}
-    const col = rows[row].indexOf(p.id)
-    const t = col/(rows[row].length-1)
-    const left = [.054,.061,.092,.138][row]
-    const x = w*(left+t*(.943-left)+(number(p.n+52)-.5)*.012)
-    const top = preschool ? .276 : .136
+    const col = rows[row].indexOf(key)
+    const x = w*((col+stagger[row]+.55)/10.6)
+    const top = preschool ? .276 : .156
     const step = (.752-top)/3
-    const jitter = (number(p.n+15)-.5)*(preschool?.26:.45)
+    const jitter = (number(p.n+15)-.5)*(preschool ? .22 : .35)
     const y = h*(top+(row+jitter)*step)
-    const r = unit*(.70+Math.min(p.count,4)*.051+number(p.n+202)*.11)
+    // Absolute size never goes backwards when another key becomes a favourite.
+    const start = p.label ? (w<600 ? .80 : .67) : .51
+    const r = unit*(start+(1.04-start)*growth(p.count))
     return {x,y,r}
+  }
+
+  // Pool neighbouring taps before looking up a colour, so a favourite patch
+  // of keys paints one continuous glow. The small field scales with the keys,
+  // not the display's pixel density. No additive blending on the artwork.
+  const light = document.createElement('canvas')
+  const brush = light.getContext('2d')
+  const palette = brush.createLinearGradient(0,0,256,0)
+  for (const [at,color] of [
+    [0,'#7553F400'], [.14,'#875BFF55'], [.34,'#A054F582'],
+    [.54,'#F858ADAC'], [.72,'#FF785BCD'], [.88,'#FFAA46F2'], [1,'#FFEA84FF']
+  ]) palette.addColorStop(at,color)
+  brush.fillStyle = palette
+  brush.fillRect(0,0,256,1)
+  const ramp = new Uint32Array(brush.getImageData(0,0,256,1).data.buffer)
+  ramp[0] = 0 // The first sampled pixel can have a faint tint. Untouched sky stays clear.
+  let density, image, pixels
+  function lightGarden(list) {
+    const ratio = Math.min(384/Math.max(w,h), 12/unit)
+    const cols = Math.ceil(w*ratio), height = Math.ceil(h*ratio)
+    if (!density || cols!==light.width || height!==light.height) {
+      light.width = cols
+      light.height = height
+      density = new Float32Array(cols*height)
+      image = brush.createImageData(cols,height)
+      pixels = new Uint32Array(image.data.buffer)
+    }
+    density.fill(0)
+    let peak = 0, total = 0
+    for(const {x,y,count,point} of list) {
+      if(point || count<=1) continue
+      const weight=count-1
+      total+=weight
+      peak=Math.max(peak,weight)
+      const cx=x*cols/w, cy=y*height/h
+      const radius = unit*ratio*(2.60+growth(count)*1.08)
+      const right=Math.min(cols,Math.ceil(cx+radius))
+      const bottom=Math.min(height,Math.ceil(cy+radius))
+      for(let j=Math.max(0,Math.floor(cy-radius));j<bottom;j++) {
+        const dy=(j+.5-cy)/radius
+        for(let i=Math.max(0,Math.floor(cx-radius));i<right;i++) {
+          const dx=(i+.5-cx)/radius
+          const falloff=1-dx*dx-dy*dy
+          if(falloff>0) density[j*cols+i]+=weight*falloff**4
+        }
+      }
+    }
+    if(!total) return
+    // Compare against this session's spread. A hundred evenly distributed
+    // taps should look different from a hundred concentrated on one plant.
+    const reference = 2 + peak*.33 + total/15
+    for(let i=0;i<density.length;i++) {
+      const d=density[i]
+      const heat=1-.75*Math.exp(-d/reference)-.25*Math.exp(-d/15)
+      pixels[i]=ramp[Math.round(255*heat)]
+    }
+    brush.putImageData(image,0,0)
+    c.drawImage(light,0,0,w,h)
   }
   function plantStem({x,y,r,n,count,tint}) {
     const bend = (number(n+72)-.5)*r*2.45
@@ -286,28 +347,79 @@ function createGarden(canvas) {
       line(x,y+.6*r,x1+.32*r*dx,y,x1,y1,r*.068,'#70cfa4')
       blossom(x1,y1,r*.26,pick(n+i),n+i)
     }
-    if(count>=3) halo(x,y,1.65*r,tint)
+    if(count>=3) halo(x,y,1.55*r,tint)
+  }
+  // Only keep the centre of each 40-tap group. Playing the same keys in
+  // separate runs leaves different clusters than alternating between them.
+  function remember(pos) {
+    batchX+=pos.x/w
+    batchY+=pos.y/h
+    if(++batchCount===40) {
+      // Pick an open spot near this group once, then leave it there.
+      const i=fireflies.length
+      const heads=[...plants.values()].filter(p=>!p.point).map(position)
+      let x,y
+      for(let j=0;j<16;j++) {
+        const angle=(i+j)*2.4+.7
+        const distance=unit*(1.45+2.9*number(i+92+j)+j*.24)
+        x=Math.min(.98,Math.max(.02,batchX/40+Math.cos(angle)*distance/w))
+        y=Math.min(.84,Math.max(preschool ? .21 : .04,batchY/40-(1+Math.sin(angle))*distance*.83/h))
+        if(heads.some(p=>Math.hypot(x*w-p.x,y*h-p.y)<1.24*unit)) continue
+        if(!fireflies.some(p=>Math.hypot((x-p.x)*w,(y-p.y)*h)<.58*unit)) break
+      }
+      fireflies.push({x,y})
+      batchX=batchY=batchCount=0
+    }
+    return pos
+  }
+  function firefly({x,y},i) {
+    const px=x*w, py=y*h
+    const r=unit*(.075+number(i+40)*.073)
+    halo(px,py,r*4,'#ffdc50')
+    local(px,py,r,(number(i+72)-.5)*1.6,()=>{
+      oval(-.65,-.84,.55,.90,'#b6fcffdb',.14,-.68)
+      oval(.65,-.84,.55,.90,'#fff5dfdd',.14,.68)
+      oval(0,.03,.75,.89,'#fee76a',.17)
+      dot(-.22,-.16,.26,'#fffbdc')
+    })
   }
   function redraw() {
     c.drawImage(sky,0,0,w,h)
+    const list = [...plants.values()].map(p=>({...p,...position(p)}))
+    list.sort((a,b)=>a.y-b.y)
+    lightGarden(list)
+    if(spaces) {
+      // A horizontal glow below the letters, independent of their scale.
+      const {x,y}=position({id:'Space'})
+      const strength = growth(spaces)
+      local(x,y,1,0,()=>{
+        const spread = w*(.11+.62*strength)
+        c.scale(1,unit*(1.4+strength*.68)/spread)
+        const glow = c.createRadialGradient(0,0,0,0,0,spread)
+        glow.addColorStop(0,'#ffbd56b5')
+        glow.addColorStop(.68,'#ff729460')
+        glow.addColorStop(1,'#aa61f700')
+        dot(0,0,spread,glow)
+      })
+    }
     for(const t of trails) {
       if(t.star) sparkle(t.x*w,t.y*h,t.r,t.tint)
       else dot(t.x*w,t.y*h,t.r,t.tint)
     }
-    const list = [...plants.values()].map(p=>({...p,...position(p)}))
-    list.sort((a,b)=>a.y-b.y)
     list.forEach(plantStem)
+    fireflies.forEach(firefly)
     for(const {x,y,r,n,count,tint,label} of list) {
       blossom(x,y,r,tint,n,label,count)
-      // Each later press adds a different glint to the same plant.
-      for(let i=6;i<=Math.min(count,45);i++) {
-        const a=number(n+i*7)*circle, d=r*(1.14+number(n+i*102)*.48)
-        sparkle(x+Math.cos(a)*d,y+Math.sin(a)*d,r*(.05+number(i+54)*.09),pick(n+i),a)
+      // Pollen gathers slowly enough to distinguish minutes of play.
+      const pollen = count > 5 ? 2.2*Math.log2(1+(count-5)/3) : 0
+      for(let i=0;i<pollen;i++) {
+        const a=n+2.4*i, d=r*(1.12+number(n+i*102)*.40)
+        const size=r*(.04+number(i+54)*.083)*Math.min(1,pollen-i)
+        sparkle(x+Math.cos(a)*d,y+Math.sin(a)*d,size,i%2?'#ffda65':'#fff4c7',a)
       }
     }
     if(spaces) {
       const {x,y,r}=position({id:'Space'})
-      // The sky fills out sideways. The middle is painted only once.
       for(let i=1;i<Math.min(spaces,121);i++) {
         const side = i%2?1:-1
         const rank = Math.floor((i-1)/2)
@@ -323,6 +435,7 @@ function createGarden(canvas) {
     }
   }
   function stamp(id,point=null) {
+    revision++
     // A palmful of keys can arrive before the next frame. Paint once for
     // the whole gesture, retaining every input even on a busy canvas.
     if(!pending) pending = requestAnimationFrame(()=>{
@@ -331,7 +444,7 @@ function createGarden(canvas) {
     })
     if (id==='Space') {
       spaces++
-      return position({id})
+      return remember(position({id}))
     }
     const n = [...id].reduce((v,k)=>(v*17+k.charCodeAt(0))%1877,0)
     if(!plants.has(id)) plants.set(id,{
@@ -341,7 +454,7 @@ function createGarden(canvas) {
     })
     const p=plants.get(id)
     p.count++
-    return position(p)
+    return remember(position(p))
   }
   function trail(x,y) {
     const last=trails.at(-1)
@@ -349,13 +462,17 @@ function createGarden(canvas) {
     const i=trails.length
     const t={x:x/w,y:y/h,r:scale*(i%5===0?6:2.9),star:i%5===0,tint:pick(i)+'c9'}
     trails.push(t)
+    revision++
     if(t.star) sparkle(x,y,t.r,t.tint)
     else dot(x,y,t.r,t.tint)
   }
   function reset() {
+    revision++
     spaces=0
+    batchX=batchY=batchCount=0
+    fireflies.length=0
     plants.clear()
     trails.length=0
   }
-  return { resize, reset, stamp, trail }
+  return { resize, reset, stamp, trail, get revision() { return revision } }
 }
