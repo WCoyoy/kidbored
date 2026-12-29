@@ -12,7 +12,10 @@
     <title>capturing</title>
     <style>
       html, body { margin: 0; padding: 0; overflow: hidden; background: #0d1017; }
-      iframe { display: block; width: 100vw; height: 100vh; border: 0; }
+      /* Fixed, not 100vh. Headless Chrome plays in a shorter window and only
+         grows it to full size for the picture, which stretched the painting
+         and left every live effect floating above the key that made it. */
+      iframe { display: block; width: 1440px; height: 900px; border: 0; }
     </style>
   </head>
   <body>

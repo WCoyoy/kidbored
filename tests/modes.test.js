@@ -2,6 +2,7 @@ import { suite, test, assert, spy } from './harness.js'
 import { Stage } from '../src/render/stage.js'
 import { ToddlerMode } from '../src/modes/toddler.js'
 import { PreschoolMode, belowPrompt } from '../src/modes/preschool.js'
+import { spaceSpot } from '../src/modes/paint.js'
 import { hueForRow } from '../src/modes/mode.js'
 import { resolveKey, LETTER_KEYS } from '../src/input/keys.js'
 
@@ -18,6 +19,8 @@ function harnessFor(Mode) {
 
 const key = (code) => resolveKey(new KeyboardEvent('keydown', { code, key: code.slice(-1) }))
 const SPACE = resolveKey(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }))
+/** Let a found letter's moment pass, so the next one is offered. */
+const nextTarget = (mode) => mode.update(0.8, performance.now() / 1000)
 const letter = (ch) => LETTER_KEYS.find((k) => k.char === ch)
 
 suite('mode — shared helpers', () => {
@@ -137,6 +140,7 @@ suite('preschool mode', () => {
     for (let i = 0; i < 300; i++) {
       const was = mode.target
       mode.onKey(letter(was))
+      nextTarget(mode)
       assert.ok(mode.target !== was, `repeated ${was} after a correct answer`)
     }
   })
@@ -192,14 +196,50 @@ suite('preschool mode', () => {
 
   test('progress tracks letters found', () => {
     const { mode } = harnessFor(PreschoolMode)
-    for (let i = 0; i < 5; i++) mode.onKey(letter(mode.target))
+    for (let i = 0; i < 5; i++) {
+      mode.onKey(letter(mode.target))
+      nextTarget(mode)
+    }
     assert.close(mode.progress, 0.5, 1e-9)
   })
 
-  test('drawing the prompt each frame does not throw', () => {
+  test('a found letter stays up, marked found, for about 0.7 seconds', () => {
     const { mode } = harnessFor(PreschoolMode)
-    for (let i = 0; i < 30; i++) mode.update(0.016, i * 0.016)
-    assert.ok(true)
+    const target = mode.target
+    assert.deepEqual(mode.prompt, { letter: target, found: false })
+    mode.onKey(letter(target))
+    for (let i = 0; i < 6; i++) mode.update(0.1, i * 0.1)
+    assert.deepEqual(mode.prompt, { letter: target, found: true }, 'it was whisked away')
+    for (let i = 6; i < 9; i++) mode.update(0.1, i * 0.1)
+    assert.notOk(mode.prompt.found, 'the next letter was never offered')
+    assert.ok(mode.prompt.letter !== target, 'the same letter came straight back')
+  })
+
+  test('mashing the letter just found counts it once', () => {
+    const { mode, audio } = harnessFor(PreschoolMode)
+    const found = letter(mode.target)
+    for (let i = 0; i < 8; i++) mode.onKey(found)
+    assert.equal(mode.hits, 1)
+    assert.equal(audio.fanfare.count(), 1)
+  })
+
+  test('reduced motion keeps the found key but throws no confetti', () => {
+    const real = window.matchMedia
+    const stars = (reduce) => {
+      window.matchMedia = () => ({ matches: reduce })
+      const { mode, stage } = harnessFor(PreschoolMode)
+      stage.spawn = spy()
+      mode.onKey(letter(mode.target))
+      for (let i = 0; i < 40; i++) mode.update(0.01, performance.now() / 1000)
+      assert.ok(mode.prompt.found)
+      return stage.spawn.calls.filter(([p]) => p.shape === 'star').length
+    }
+    try {
+      assert.gt(stars(false), 20, 'no confetti to begin with, so this proves nothing')
+      assert.equal(stars(true), 0)
+    } finally {
+      window.matchMedia = real
+    }
   })
 
   test('re-prompts out loud when the kid stalls', () => {
@@ -237,5 +277,83 @@ suite('preschool mode — room for the prompt', () => {
     for (let i = 1; i < ys.length; i++) assert.gt(ys[i], ys[i - 1] + 0.1, `row ${i}`)
     assert.close(ys[3], key('KeyZ').y, 1e-9, 'the bottom row moved')
     assert.equal(belowPrompt(SPACE.y), SPACE.y, 'Space moved')
+  })
+})
+
+suite('Space — the widest key leaves the widest mark', () => {
+  /** A real stage at a known size, painted by nothing but Space. */
+  const spaceStage = (Mode, presses) => {
+    const h = harnessFor(Mode)
+    const hit = () => h.mode.onKey(SPACE)
+    for (let i = 0; i < presses; i++) hit()
+    const pixels = (x, y, w, ht) => h.stage.kctx.getImageData(
+      Math.round(x * h.stage.keep.width), Math.round(y * h.stage.keep.height),
+      Math.max(1, Math.round(w * h.stage.keep.width)), Math.max(1, Math.round(ht * h.stage.keep.height)),
+    ).data
+    const lit = (...area) => pixels(...area).reduce((n, v, i) => n + (i % 4 === 3 && v > 8 ? 1 : 0), 0)
+    return { ...h, hit, pixels, lit }
+  }
+
+  for (const Mode of [ToddlerMode, PreschoolMode]) {
+    test(`${new Mode({ audio: {}, music: {}, stage: {} }).label}: a thousand presses never burn out to white`, () => {
+      const s = spaceStage(Mode, 1000)
+      const d = s.pixels(0, 0.75, 1, 0.25)
+      let white = 0
+      let painted = 0
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 200) painted++
+        if (d[i + 3] > 200 && Math.min(d[i], d[i + 1], d[i + 2]) > 235) white++
+      }
+      assert.gt(painted, 200, 'Space painted next to nothing')
+      assert.equal(white, 0, 'Space is burning out again')
+    })
+  }
+
+  test('the big star looks the same after the first press and the five hundredth', () => {
+    const s = spaceStage(ToddlerMode, 1)
+    const sample = () => [...s.pixels(0.5, 0.925, 0.001, 0.001)].slice(0, 4)
+    const before = sample()
+    assert.gt(before[3], 200, 'sampled empty sky, not the star')
+    for (let i = 0; i < 499; i++) s.hit()
+    assert.deepEqual(sample(), before)
+  })
+
+  test('later presses spread out to both sides', () => {
+    const s = spaceStage(ToddlerMode, 1)
+    assert.equal(s.lit(0, 0.8, 0.4, 0.2) + s.lit(0.6, 0.8, 0.4, 0.2), 0, 'the first star is not alone')
+    s.hit()
+    assert.gt(s.lit(0.55, 0.8, 0.4, 0.2), 0, 'the second press did not go right')
+    s.hit()
+    assert.gt(s.lit(0.05, 0.8, 0.4, 0.2), 0, 'the third press did not go left')
+    for (let i = 0; i < 16; i++) s.hit()
+    assert.gt(s.lit(0.03, 0.8, 0.12, 0.2), 0, 'never reached the left')
+    assert.gt(s.lit(0.85, 0.8, 0.12, 0.2), 0, 'never reached the right')
+  })
+
+  test('every mark stays on screen and below the letters', () => {
+    const bottomRow = key('KeyV').y
+    for (let n = 1; n <= 2000; n++) {
+      const p = spaceSpot(n, 1440, 900)
+      assert.inRange(p.x - p.r, 0, 1440, `press ${n}`)
+      assert.inRange(p.x + p.r, 0, 1440, `press ${n}`)
+      assert.gt(p.y - p.r, (bottomRow + 0.055) * 900, `press ${n} is up among the letters`)
+      assert.lt(p.y + p.r, 900, `press ${n} is off the bottom`)
+    }
+  })
+
+  test('it goes on adding marks after the stars run out', () => {
+    // Repainting a star shifts its edge pixels a little, so only count a
+    // change big enough to be a new mark.
+    const s = spaceStage(ToddlerMode, 19)
+    const snap = () => s.pixels(0, 0.75, 1, 0.25)
+    let was = snap()
+    let changed = 0
+    for (let i = 0; i < 40; i++) {
+      s.hit()
+      const now = snap()
+      if (now.some((v, j) => Math.abs(v - was[j]) > 90)) changed++
+      was = now
+    }
+    assert.gt(changed, 35, 'Space went quiet')
   })
 })
