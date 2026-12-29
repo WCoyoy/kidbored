@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KidBored · Night garden design study</title>
+  <link rel="stylesheet" href="study.css">
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol viewBox="0 0 24 24" id="play"><path fill="currentColor" d="M4 4Q4 0 8 2L21 10Q24 12 21 14L8 22Q4 24 4 20Z"/></symbol>
+    <symbol viewBox="0 0 24 24" id="download"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="repeat"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="home"><path d="M3 11 12 3l9 8v9H15v-6H9v6H3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.5"/></symbol>
+  </svg>
+  <canvas id="garden" aria-hidden="true"></canvas>
+  <main id="setup">
+    <div class="spread">
+      <header>
+        <h1><img src="logo.svg" alt="KidBored"></h1>
+        <p>Turn keyboard taps into art and music.</p>
+        <img src="duet.svg" class="duet" alt="">
+      </header>
+      <div class="settings">
+        <form class="paper" id="choices" novalidate>
+          <fieldset>
+            <legend>Who’s playing?</legend>
+            <div class="row ages">
+              <label><input type="radio" name="age" value="toddler" checked>
+                <span class="option"><img src="../../../../src/bear.svg" alt=""><span><b>Grow flowers</b><small>Toddler · 1–3 yrs</small></span></span>
+              </label>
+              <label><input type="radio" name="age" value="preschool">
+                <span class="option"><img src="../../../../src/bunny.svg" alt=""><span><b>Find letters</b><small>Preschool · 4–5 yrs</small></span></span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Play time</legend>
+            <div class="row times">
+              <label><input type="radio" name="time" value="5"><span class="option">5 min</span></label>
+              <label><input type="radio" name="time" value="10" checked><span class="option">10 min</span></label>
+              <label><input type="radio" name="time" value="20"><span class="option">20 min</span></label>
+              <label><input type="radio" name="time" value="0"><span class="option">No limit</span></label>
+              <input class="option" type="text" id="minutes" inputmode="numeric" placeholder="Custom" autocomplete="off" aria-label="Custom minutes" aria-describedby="note">
+            </div>
+            <small role="status" id="note"></small>
+          </fieldset>
+          <fieldset>
+            <legend>Music</legend>
+            <div class="row music">
+              <label><input type="radio" name="music" value="song" checked>
+                <span class="option">
+                  <svg viewBox="0 0 48 48" aria-hidden="true" fill="#ff8ca8">
+                    <path d="M14 34V11Q14 9 17 9L38 4Q41 3 41 6V30H36V15L19 19V34Z"/>
+                    <ellipse cx="11.5" cy="35" rx="8" ry="6.5"/><ellipse cx="33.5" cy="30" rx="8" ry="6.5"/>
+                  </svg><b>A song</b><small>Greensleeves</small>
+                </span>
+              </label>
+              <label><input type="radio" name="music" value="groove">
+                <span class="option">
+                  <svg viewBox="0 0 48 48" aria-hidden="true" fill="#6cdbca">
+                    <path d="M5 20v15c0 11 38 11 38 0V20Z"/>
+                    <path d="m6 23 8 15 10-12 10 12 8-15" fill="#ffcc59"/>
+                    <ellipse cx="24" cy="20" rx="19" ry="7" fill="#fff6db"/>
+                    <path d="M5 4l14 14M43 4 29 19" stroke-width="3.5"/>
+                    <circle cx="19" cy="18" r="2.5" fill="#ffbd56"/><circle cx="29" cy="19" r="2.5" fill="#ffbd56"/>
+                  </svg><b>Groove</b><small>Band &amp; bells</small>
+                </span>
+              </label>
+              <label><input type="radio" name="music" value="off">
+                <span class="option">
+                  <svg viewBox="0 0 48 48" aria-hidden="true" fill="#9ccaff">
+                    <path d="M6 16h8L24 8Q27 6 27 10V38Q27 42 24 40L14 32H6Q4 32 4 29V19Q4 16 6 16Z"/>
+                    <path d="M14 16v16M34 19l10 10m0-10L34 29" stroke-width="3.5"/>
+                  </svg><b>Quiet</b><small>No music</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <button class="main-action"><svg aria-hidden="true"><use href="#play"/></svg>Start playing</button>
+        </form>
+        <button id="tips"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></svg>Keyboard &amp; exit tips <span>›</span></button>
+      </div>
+    </div>
+  </main>
+  <dialog id="help" class="paper" aria-labelledby="tips-title">
+    <h2 id="tips-title">Keyboard &amp; exit tips</h2>
+    <p>Tap a key to grow a flower, or press Space to add a star. In Find letters, look for the letter the bunny is holding. Every key paints.</p>
+    <p>Hold <kbd>Esc</kbd> or the pause button for two seconds to pause. You can save the picture there.</p>
+    <p id="preview-note">This design preview leaves the keyboard unlocked. System and browser shortcuts still work.</p>
+    <form method="dialog"><button class="main-action">Got it</button></form>
+  </dialog>
+  <section id="playfield" hidden aria-label="Garden">
+    <div id="prompt" hidden role="status">
+      <img src="../../../../src/bunny.svg" alt="">
+      <span id="prompt-label">Find</span><strong id="letter"></strong>
+    </div>
+    <div id="invitation">Press any key</div>
+    <div class="escape">
+      <span>Hold <kbd>Esc</kbd> to pause</span>
+      <button id="pause" class="hold" aria-label="Hold for two seconds to pause" title="Hold to pause">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4.5" height="14" rx="2"/><rect x="11.5" y="3" width="4.5" height="14" rx="2"/></svg>
+      </button>
+    </div>
+  </section>
+  <section id="overlay" hidden aria-labelledby="status">
+    <div class="paper tray">
+      <h2 id="status" tabindex="-1">Paused</h2>
+      <p id="stats"></p>
+      <button class="main-action" id="resume"><svg aria-hidden="true"><use href="#play"/></svg>Keep playing</button>
+      <button id="save"><svg aria-hidden="true"><use href="#download"/></svg>Save picture</button>
+      <div class="warnings">
+        <p id="warning">Both actions clear the picture. Hold for 2 seconds.</p>
+        <div class="row">
+          <button class="hold" id="restart" aria-describedby="warning"><svg aria-hidden="true"><use href="#repeat"/></svg>Start over</button>
+          <button class="hold" id="menu" aria-describedby="warning"><svg aria-hidden="true"><use href="#home"/></svg>Back to menu</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script src="garden.js"></script>
+  <script src="study.js"></script>
+</body>
+</html>
