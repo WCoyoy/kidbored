@@ -33,7 +33,7 @@
     <path d="M-13-4q3-3 7-3" stroke="#ffdbca" stroke-width="3"/>
   </g>
   <g stroke="#fff0a6" stroke-width="5">
-    <path d="m104 182-25-7m26 23-16 5m217-83 8-16m2 27 14-7m185 119 25-10m-24 26 14 4"/>
+    <path d="m104 182-25-7m26 23-16 5M316 132l7-12m-3 26 12-7M512 213l24-10m-23 26 15 5"/>
   </g>
   <use href="#spark" transform="translate(179 45) scale(.66) rotate(12)"/>
   <use href="#spark" transform="translate(574 267) rotate(-10)"/>

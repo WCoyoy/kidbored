@@ -7,7 +7,7 @@ function createGarden(canvas) {
   const circle = Math.PI * 2
   let w, h, scale, unit, sky, preschool
   const plants = new Map(), trails = []
-  let spaces = 0
+  let spaces = 0, pending = 0
   const number = n => { const k = Math.sin(n*391.73+53)*19377.24; return k - Math.floor(k) }
   const pick = n => colors[Math.floor(number(n)*colors.length)]
   const local = (x,y,r,a,draw) => {
@@ -83,6 +83,23 @@ function createGarden(canvas) {
   function blossom(x,y,r,tint,n,label='',growth=0) {
     const petals = 5 + Math.floor(number(n+2)*4)
     const tilt = (number(n)-.5)*.8
+    if(!label && unit && number(n+614)<.31 && r > unit*.5) {
+      local(x,y,r/50,tilt,()=>{
+        c.beginPath()
+        c.moveTo(-47,-26)
+        c.quadraticCurveTo(-50,-47,-25,-26)
+        c.quadraticCurveTo(-18,-21,-15,-32)
+        c.quadraticCurveTo(0,-62,15,-32)
+        c.quadraticCurveTo(18,-21,25,-26)
+        c.quadraticCurveTo(50,-47,47,-26)
+        c.bezierCurveTo(53,70,-53,70,-47,-26)
+        paint(tint,3.3)
+        line(-36,-16,-38,-7,-34,2,5,'#ffffff99')
+        line(-15,32,0,39,15,32,4,'#40294735')
+        face(0,4,1.32,Math.floor(number(n+11)*3))
+      })
+      return
+    }
     const core = label?31:23
     local(x,y,r/50,0,()=>{
       c.save()
@@ -136,6 +153,7 @@ function createGarden(canvas) {
     paint(tint)
   }
   function skyScene(setup) {
+    unit = setup ? 0 : Math.min(w*.042,h*(preschool ? .060 : .074))
     const skyColor = c.createLinearGradient(0,0,0,h)
     skyColor.addColorStop(0,setup?'#211946':'#18143d')
     skyColor.addColorStop(.56,setup?'#433474':'#302763')
@@ -153,6 +171,7 @@ function createGarden(canvas) {
     c.globalAlpha=1
     const flares=[[.048,.32,9],[.162,.085,6],[.26,.067,9],[.441,.105,6],[.483,.347,10],[.951,.37,9],[.896,.072,7],[.49,.76,7],[.941,.66,5],[.023,.57,5],[.674,.046,5],[.77,.55,7],[.623,.34,5],[.35,.57,4],[.82,.74,6]]
     flares.forEach(([x,y,r],i)=>{
+      if(setup && w<=540 && (y<.19 || (x>.035 && x<.965))) return
       const size=r*(setup?1:.68)*scale
       const color=i%3===1?'#b7affc':'#ffe691'
       halo(x*w,y*h,size*3,color)
@@ -184,9 +203,10 @@ function createGarden(canvas) {
         const r = 1 - Math.min(1,x/(w*.22))
         leaf(x,h+16,(38+number(i+10)*75+r*128)*u,(number(i+43)-.5)*1.94,['#255272','#327585','#377191','#246075'][i%4])
       }
-      const sprigs = side ? [[70,w<1440||h<790?128:180,48,2],[185,73,31,1],[330,27,19,0]] :
-        [[59,214,44,0],[135,87,32,1],[260,35,21,3],[529,50,23,2],[663,98,38,6]]
+      const sprigs = side ? [[70,w<1440||h<790?100:155,48,2],[185,73,31,1],[330,27,19,0]] :
+        [[59,214,44,0],[135,87,32,1],[260,35,21,3],[529,50,23,2],[674,88,37,6]]
       for(const [x,y,r,p] of sprigs) {
+        if(w<=540 && x>120) continue
         const px=x*u, py=h-y*u
         line(px,py,px-28*u,h-42*u,px+23*u,h+10,11*u,ink)
         line(px,py,px-28*u,h-42*u,px+23*u,h+10,5*u,'#69d4aa')
@@ -203,6 +223,8 @@ function createGarden(canvas) {
   }
 
   function resize(setup,letterMode=false) {
+    cancelAnimationFrame(pending)
+    pending = 0
     preschool = letterMode
     w = window.innerWidth
     h = window.innerHeight
@@ -225,7 +247,6 @@ function createGarden(canvas) {
   // key itself. Leave a whole band for the cue, even above the digit row.
   const rows = ['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM']
   function position(p) {
-    unit = Math.min(w*.043,h*(preschool?.066:.079))
     if(p.id==='Space') return {x:w*.5,y:h*.908,r:unit*.84}
     if(p.point) return {x:p.point.x*w,y:p.point.y*h,r:unit*.75}
     const row = rows.findIndex(row=>row.includes(p.id) && p.id.length===1)
@@ -234,16 +255,16 @@ function createGarden(canvas) {
     const t = col/(rows[row].length-1)
     const left = [.054,.061,.092,.138][row]
     const x = w*(left+t*(.943-left)+(number(p.n+52)-.5)*.012)
-    const top = preschool ? .271 : .113
-    const step = (.772-top)/3
-    const jitter = (number(p.n+15)-.5)*(preschool?.31:.50)
+    const top = preschool ? .276 : .136
+    const step = (.752-top)/3
+    const jitter = (number(p.n+15)-.5)*(preschool?.26:.45)
     const y = h*(top+(row+jitter)*step)
     const r = unit*(.70+Math.min(p.count,4)*.051+number(p.n+202)*.11)
     return {x,y,r}
   }
   function plantStem({x,y,r,n,count,tint}) {
-    const bend = (number(n+72)-.5)*r*1.65
-    const end = Math.min(h+20,y+4*r)
+    const bend = (number(n+72)-.5)*r*2.45
+    const end = Math.min(h + 20,y+13*r)
     const midpoint = (y+end)/2
     const base = count>=2?'#4fae9f':'#498893'
     // Tall stems taper into the night, so lower rows can grow across them.
@@ -251,17 +272,19 @@ function createGarden(canvas) {
     fade.addColorStop(0,base)
     fade.addColorStop(.52,base+'c7')
     fade.addColorStop(1,base+'00')
-    line(x,y,x+bend,midpoint,x-bend*.3,end,r*.135,fade)
+    line(x,y,x+bend,midpoint,x-bend*.3,end,r*.119,fade)
     const sign = n%2?1:-1
-    if(count>=2) {
-      leaf(x+bend*.4,y+1.73*r,r*.93,1.10*sign,'#59cfad',true)
-      leaf(x+bend*.43,y+2.02*r,r*.85,-.97*sign,'#58bfb1',true)
+    function sprout(d,len,angle,tint) {
+      const t = d*r/(end-y)
+      leaf(x+bend*t*(2-2.3*t),y+d*r,r*len,angle,tint,true)
     }
+    sprout(1.58,.83,1.09*sign,'#59cfad')
+    if(count>=2) sprout(1.93,.82,-.96*sign,'#58bfb1')
     for(let i=4;i<=Math.min(count,5);i++) {
       const dx = sign*(i===4?1:-1), dy=i===4?-.88:.92
       const x1=x+r*dx*.86, y1=y+dy*r
       line(x,y+.6*r,x1+.32*r*dx,y,x1,y1,r*.068,'#70cfa4')
-      blossom(x1,y1,r*.31,pick(n+i),n+i)
+      blossom(x1,y1,r*.26,pick(n+i),n+i)
     }
     if(count>=3) halo(x,y,1.65*r,tint)
   }
@@ -300,12 +323,17 @@ function createGarden(canvas) {
     }
   }
   function stamp(id,point=null) {
+    // A palmful of keys can arrive before the next frame. Paint once for
+    // the whole gesture, retaining every input even on a busy canvas.
+    if(!pending) pending = requestAnimationFrame(()=>{
+      pending = 0
+      redraw()
+    })
     if (id==='Space') {
       spaces++
-      redraw()
       return position({id})
     }
-    const n = [...id].reduce((v,k)=>v*17+k.charCodeAt(0),0)%1877
+    const n = [...id].reduce((v,k)=>(v*17+k.charCodeAt(0))%1877,0)
     if(!plants.has(id)) plants.set(id,{
       id, n, point, count:0,
       label: preschool && /^[A-Z]$/.test(id)?id:'',
@@ -313,7 +341,6 @@ function createGarden(canvas) {
     })
     const p=plants.get(id)
     p.count++
-    redraw()
     return position(p)
   }
   function trail(x,y) {

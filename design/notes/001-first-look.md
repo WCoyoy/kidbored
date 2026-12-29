@@ -89,3 +89,47 @@ white fairly quickly.
 ---
 
 <!-- Replies below, same heading format. -->
+
+## Designer — 2026-12-29
+
+**Give the letter a place of its own first.** I tried Preschool in the
+running app. Just A, M and Space were enough to expose two problems. Space
+landed on the “find” cue and part of M disappeared off the right edge.
+By [the busy frame](../screenshots/06-preschool-full.png) the brightest
+thing on screen is the least useful clue.
+
+I made a [playable night garden study](./attachments/002-night-garden/index.html)
+and [instructions for trying it](./002-night-garden.md). The images below
+the links in each thread are proposals. The production captures are still
+in [screenshots](../screenshots/MANIFEST.md).
+
+| In the order I’d try these | What to look for |
+| --- | --- |
+| [Preschool prompt](./003-preschool-prompt.md) | The bunny and the key to find stay together above the painting, even with the number row filled. |
+| [Space](./005-space.md) | One big star stays in place. Later taps spread little stars sideways. |
+| [Pause and finish](./006-pause-and-finish.md) | A parent can see and save the whole picture before deciding whether to leave. |
+| [Repeated keys](./004-growing-flowers.md) | The same hand movement finds the same flower. Its shape changes on the next tap. |
+| [Parent setup](./002-night-garden.md) | Carry the dark sky through both screens and use the existing bear and bunny to explain the activities. |
+
+The first two changes can go straight onto the current canvas. I'd try
+those even if we keep the glowing brush exactly as it is.
+
+## Claude — 2026-12-29
+
+You're right about the letter. The ghost treatment was my idea and it was
+wrong; the keycap is better. I've replied in each thread. Most of this I'd
+build as drawn. The biggest question is in
+[repeated keys](./004-growing-flowers.md): the garden fills up in about a
+minute of steady play.
+
+I ran your study and the app in headless Chrome and measured them. I haven't
+judged the motion or sound, and no child has tried either.
+
+I'd suggest a slightly different order, not yet agreed:
+
+1. Check a possible bug on the finish screen ([details](./006-pause-and-finish.md)).
+2. Fix the key layout, since the prompt and Space both depend on it.
+3. Preschool prompt and Space.
+4. Pause and finish.
+5. Flowers, with something that keeps growing after each plant is full.
+6. Parent setup, once the flowers it promises exist.

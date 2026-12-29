@@ -127,7 +127,8 @@ function review(done=false) {
   $('#status').textContent=done?'All done!':'Paused'
   const time=Math.ceil(remaining)
   const left=Number.isFinite(time)?Math.floor(time/60)+':'+String(time%60).padStart(2,'0')+' left':'No time limit'
-  const totals=preschool?hits+' letter'+(hits===1?'':'s')+' found':presses+' press'+(presses===1?'':'es')
+  const gardens = Math.floor(presses/40)
+  const totals=preschool?hits+' letter'+(hits===1?'':'s')+' found':presses+' press'+(presses===1?'':'es')+(gardens?' · '+gardens+' garden'+(gardens===1?'':'s')+' grown':'')
   $('#stats').textContent=done?totals:left
   $('#resume').hidden=done
   $('#restart').hidden=done
@@ -197,7 +198,7 @@ for (const button of document.querySelectorAll('.hold')) {
   button.onblur=cancelHold
 }
 window.addEventListener('blur',cancelHold)
-window.addEventListener('keyup',e=>{ if(hold?.source===e.code) cancelHold() })
+window.addEventListener('keyup',e=>{ if(hold?.source===(e.code || e.key)) cancelHold() })
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden && playing) review()
 })
@@ -209,7 +210,7 @@ function burst({x,y,r},big=false) {
   ring.style.cssText='left:'+x+'px;top:'+y+'px;width:'+2.1*r+'px;height:'+2.1*r+'px'
   field.append(ring)
   ring.animate({scale:reduce.matches?[1,1]:[.9,1.48],opacity:[.85,0]}, {duration:470,easing:'ease-out'}).onfinish=()=>ring.remove()
-  if(reduce.matches) return
+  if(reduce.matches || (preschool && !big)) return
   const colors=['#ffeda2','#ff92ad','#abefda','#d0bbff','#8cdfff']
   for(let i=0;i<(big?38:8);i++) {
     const star=document.createElement('i')
@@ -249,10 +250,11 @@ window.addEventListener('keydown',e=>{
   if(e.target===$('#pause') && ['Enter','Space'].includes(e.code)) return
   e.preventDefault()
   if(e.repeat) return
-  if(e.key==='Escape') return startHold($('#pause'),e.code)
+  if(e.key==='Escape') return startHold($('#pause'),e.code || e.key)
+  if (e.code==='Space' && hold) return
   const key=kit?.resolveKey(e)
   if(kit && !key) return
-  if(key) band.press(key)
+  if(key) band?.press(key)
   if(e.code==='Space' && form.elements.music.value!=='groove') engine?.thump()
   const id=/^(Key[A-Z]|Digit\d)$/.test(e.code)?e.code.slice(-1):e.code||e.key
   paint(id)
