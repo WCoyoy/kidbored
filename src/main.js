@@ -288,7 +288,6 @@ stage.start((dt, time) => {
 
   if (mode) mode.update(dt, time)
   if (music) music.update()
-  drawCursor(time)
 
   if (limitMinutes <= 0) return
   remaining -= dt
@@ -303,6 +302,12 @@ stage.start((dt, time) => {
     }
   }
   if (remaining <= 0) finish()
+}, (_dt, time) => {
+  // On top of the finished frame. Anything drawn during update() is erased by
+  // the stage's own clear on the very next line.
+  if (phase !== 'playing') return
+  if (mode && mode.overlay) mode.overlay(_dt, time)
+  drawCursor(time)
 })
 
 function drawCursor(time) {
