@@ -80,6 +80,14 @@
       </div>
     </section>
 
+    <!-- Preschool's letter to find. In the page rather than on the canvas, so
+         nothing can paint over it and it never ends up in the saved picture. -->
+    <div id="prompt" class="prompt" role="status" hidden>
+      <img src="./src/bunny.svg" alt="" />
+      <span id="prompt-label">Find</span>
+      <strong id="prompt-letter"></strong>
+    </div>
+
     <!-- Shown while playing: fades out, parent-only affordances -->
     <div id="hint" class="hint" hidden>Hold <kbd>Esc</kbd> to exit</div>
 

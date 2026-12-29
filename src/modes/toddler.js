@@ -1,5 +1,5 @@
 import { hueForRow } from './mode.js'
-import { stampBloom, stampTrail } from './paint.js'
+import { stampBloom, stampTrail, pressSpace } from './paint.js'
 
 const PER_SCENE = 40
 
@@ -12,6 +12,7 @@ export class ToddlerMode {
   label = 'Toddler'
   presses = 0
   scenes = 0
+  spaces = 0
   lastTrail = 0
   celebrateUntil = 0
 
@@ -37,7 +38,7 @@ export class ToddlerMode {
     if (k.isSpace) {
       audio.thump()
       this.burst(x, y, hue, 26, 300)
-      stampBloom(stage, x, y, hue, 120)
+      pressSpace(stage, ++this.spaces)
     } else {
       stampBloom(stage, x, y, hue, 42 + Math.random() * 34)
       this.burst(x, y, hue, 12, 180)

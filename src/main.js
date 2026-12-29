@@ -19,6 +19,9 @@ const startScreen = $('#start')
 const doneScreen = $('#done')
 const pauseScreen = $('#pause')
 const hint = $('#hint')
+const promptCard = $('#prompt')
+const promptLabel = $('#prompt-label')
+const promptLetter = $('#prompt-letter')
 const customInput = $('#custom-min')
 const customNote = $('#custom-note')
 
@@ -237,6 +240,23 @@ wirePause(pauseScreen, {
   onMenu: () => void exitToStart(),
 })
 
+/* ---------------------------------------------------------------- prompt */
+
+let promptShown = ''
+
+/** Mirror the mode's prompt into the page, touching it only on a change. */
+function showPrompt() {
+  const prompt = (phase === 'playing' && mode && mode.prompt) || null
+  const key = prompt ? `${prompt.letter}${prompt.found}` : ''
+  if (key === promptShown) return
+  promptShown = key
+  promptCard.hidden = !prompt
+  if (!prompt) return
+  promptCard.classList.toggle('found', prompt.found)
+  promptLabel.textContent = prompt.found ? 'Yes!' : 'Find'
+  promptLetter.textContent = prompt.letter
+}
+
 /* ----------------------------------------------------------------- input */
 
 window.addEventListener(
@@ -286,6 +306,7 @@ window.addEventListener('dragstart', (e) => e.preventDefault())
 /* ------------------------------------------------------------- main loop */
 
 stage.start((dt, time) => {
+  showPrompt()
   if (phase !== 'playing') return
 
   if (mode) mode.update(dt, time)
@@ -308,7 +329,6 @@ stage.start((dt, time) => {
   // On top of the finished frame. Anything drawn during update() is erased by
   // the stage's own clear on the very next line.
   if (phase !== 'playing') return
-  if (mode && mode.overlay) mode.overlay(_dt, time)
   drawCursor(time)
 })
 

@@ -1,6 +1,6 @@
 import { hueForRow } from './mode.js'
 import { LETTER_KEYS, ROW_TOP, ROW_BOTTOM } from '../input/keys.js'
-import { stampBloom, stampLetter, stampTrail } from './paint.js'
+import { stampBloom, stampLetter, stampTrail, pressSpace } from './paint.js'
 
 const WORDS = {
   A: 'apple', B: 'ball', C: 'cat', D: 'dog', E: 'egg', F: 'fish', G: 'goat',
@@ -8,6 +8,11 @@ const WORDS = {
   O: 'owl', P: 'pig', Q: 'queen', R: 'rock', S: 'sun', T: 'tree', U: 'umbrella',
   V: 'van', W: 'web', X: 'box', Y: 'yarn', Z: 'zip',
 }
+
+/** How long a found letter stays up, in seconds, before the next is offered. */
+const FOUND_SECONDS = 0.7
+
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Where the number row goes here, leaving the top fifth for the prompt. */
 const PROMPT_ROW_TOP = 0.276
@@ -33,7 +38,8 @@ export class PreschoolMode {
   target = ''
   targetSince = 0
   celebrateUntil = 0
-  pulse = 0
+  foundFor = 0
+  spaces = 0
   lastTrail = 0
 
   constructor(ctx) {
@@ -59,7 +65,7 @@ export class PreschoolMode {
 
     if (k.isSpace) {
       audio.thump()
-      stampBloom(stage, x, y, hue, 110)
+      pressSpace(stage, ++this.spaces)
       return
     }
 
@@ -67,7 +73,9 @@ export class PreschoolMode {
       stampLetter(stage, x, y, hue, k.char, 64 + Math.random() * 40)
       stage.spawn({ x, y, shape: 'text', text: k.char, size: 90, hue, maxLife: 0.9, light: 78 })
 
-      if (k.char === this.target) {
+      // A found letter stays up for a moment. Pressing it again in that time
+      // is just another letter, not a second find.
+      if (k.char === this.target && !this.prompt.found) {
         this.hit(k, x, y)
       } else {
         audio.speak(k.char)
@@ -93,11 +101,12 @@ export class PreschoolMode {
   }
 
   update(dt, time) {
-    this.pulse += dt
-
-    // Re-offer the target out loud if they've stalled on it for a while.
-    if (time - this.targetSince > 16) {
+    if (this.foundFor > 0) {
+      this.foundFor -= dt
+      if (this.foundFor <= 0) this.pickTarget(time)
+    } else if (time - this.targetSince > 16) {
       this.targetSince = time
+      // Stalled on it for a while, so offer it again out loud.
       this.ctx.audio.speak(`Find the letter ${this.target}`)
     }
 
@@ -119,14 +128,9 @@ export class PreschoolMode {
     }
   }
 
-  /**
-   * Drawn on top of the finished frame, not during update(): the stage wipes
-   * the canvas between the two, so this used to be painted and immediately
-   * erased every frame -- the child was being asked to find a letter that was
-   * never on screen.
-   */
-  overlay() {
-    this.drawPrompt()
+  /** What the page should show above the painting. */
+  get prompt() {
+    return { letter: this.target, found: this.foundFor > 0 }
   }
 
   summary() {
@@ -135,10 +139,14 @@ export class PreschoolMode {
 
   hit(k, x, y) {
     this.hits++
+    this.foundFor = FOUND_SECONDS
     this.ctx.audio.fanfare(8, 6)
-    this.celebrateUntil = performance.now() / 1000 + 2
     this.ctx.audio.speak(`${k.char}! ${WORDS[k.char] ?? ''}`)
 
+    // The mint key and the star say it on their own.
+    if (reducedMotion()) return
+
+    this.celebrateUntil = performance.now() / 1000 + 2
     for (let i = 0; i < 24; i++) {
       const a = Math.random() * Math.PI * 2
       this.ctx.stage.spawn({
@@ -154,7 +162,6 @@ export class PreschoolMode {
         light: 72,
       })
     }
-    this.pickTarget(performance.now() / 1000)
   }
 
   pickTarget(time) {
@@ -164,28 +171,5 @@ export class PreschoolMode {
     }
     this.target = next
     this.targetSince = time
-  }
-
-  /** Live each frame onto the transient layer, never baked into `keep`. */
-  drawPrompt() {
-    const { ctx, w, h } = this.ctx.stage
-    const breathe = 1 + Math.sin(this.pulse * 2) * 0.03
-    ctx.save()
-    ctx.translate(w / 2, h * 0.5)
-    ctx.scale(breathe, breathe)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-
-    ctx.font = `900 ${Math.min(w, h) * 0.38}px ui-rounded, 'SF Pro Rounded', system-ui, sans-serif`
-    ctx.fillStyle = 'rgba(255,255,255,0.055)'
-    ctx.fillText(this.target, 0, 0)
-    ctx.lineWidth = 3
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)'
-    ctx.strokeText(this.target, 0, 0)
-
-    ctx.font = `700 ${Math.min(w * 0.035, 26)}px ui-rounded, system-ui, sans-serif`
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'
-    ctx.fillText(`find  ${this.target}`, 0, Math.min(w, h) * 0.26)
-    ctx.restore()
   }
 }

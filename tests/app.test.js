@@ -59,26 +59,12 @@ async function openApp() {
     }
     return sum / n
   }
-  /** Brightest pixel in a patch. Robust to the shape of whatever is drawn. */
-  const peakLumOf = (fx, fy, fw, fh) => {
-    const canvas = frame.contentDocument.querySelector('#stage')
-    const ctx = canvas.getContext('2d')
-    const d = ctx.getImageData(
-      Math.round(canvas.width * fx), Math.round(canvas.height * fy),
-      Math.round(canvas.width * fw), Math.round(canvas.height * fh),
-    ).data
-    let peak = 0
-    for (let i = 0; i < d.length; i += 4) {
-      peak = Math.max(peak, 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2])
-    }
-    return peak
-  }
   const contrast = (a, b) => (a + 0.05) / (b + 0.05)
 
   const win = frame.contentWindow
   const doc = frame.contentDocument
   return {
-    win, doc, errors, frame, painted, lumOf, peakLumOf, contrast,
+    win, doc, errors, frame, painted, lumOf, contrast,
     $: (sel) => doc.querySelector(sel),
     key: (code, key) => win.dispatchEvent(new win.KeyboardEvent('keydown', { code, key, bubbles: true })),
     close: () => frame.remove(),
@@ -244,32 +230,66 @@ suite('the app itself — does it play', () => {
     }
   })
 
-  test('the preschool target letter is actually on the screen', async () => {
-    // It never was. The stage clears the canvas between update() and the end
-    // of the frame, so the prompt was painted and erased every frame and the
-    // child was asked to find a letter that was never drawn. Measured 1.00:1
-    // against the background — identical pixels — until the overlay phase.
+  test('the preschool letter is on the screen, clear of everything painted', async () => {
+    // It once never was: painted and erased every frame. Then it was, at
+    // 1.8:1, underneath the painting. Ask the page what is actually on top.
     const app = await openApp()
     try {
+      const card = app.$('#prompt')
+      assert.ok(card.hidden, 'the prompt was showing on the start screen')
       app.$('#age-choices [data-age="preschool"]').click()
       app.$('#music-choices [data-music="off"]').click()
       app.$('#go').click()
       await delay(520)
 
-      // Park the pointer in a corner first. The cursor glow starts dead
-      // centre, which is exactly where the prompt is — measuring the middle
-      // without moving it measures the glow and passes with no prompt at all.
-      const canvas = app.$('#stage')
-      app.win.dispatchEvent(new app.win.PointerEvent('pointermove', {
-        clientX: canvas.clientWidth * 0.95, clientY: canvas.clientHeight * 0.95, bubbles: true,
-      }))
-      await delay(160)
+      const { mode } = app.win.kidbored
+      const letter = app.$('#prompt-letter')
+      assert.notOk(card.hidden, 'there is no prompt')
+      assert.equal(letter.textContent, mode.target)
 
-      const background = app.peakLumOf(0.3, 0.02, 0.4, 0.08)
-      const prompt = app.peakLumOf(0.3, 0.33, 0.4, 0.34)
-      const ratio = app.contrast(prompt, background)
-      assert.gt(ratio, 1.2,
-        `the target letter is at ${ratio.toFixed(3)}:1 against the background — invisible`)
+      const height = app.win.innerHeight
+      const box = card.getBoundingClientRect()
+      assert.gt(box.width, 0, 'the prompt has no size')
+      assert.gt(box.top, 0)
+      assert.lt(box.bottom, height * 0.2, 'the prompt reaches down into the keys')
+
+      const lum = (color) => {
+        const [r, g, b] = color.match(/\d+/g).map((v) => {
+          const c = v / 255
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const style = app.win.getComputedStyle(letter)
+      const ratio = app.contrast(lum(style.backgroundColor), lum(style.color))
+      assert.gt(ratio, 7, `the letter is only ${ratio.toFixed(1)}:1 on its key`)
+
+      // Finding it: the same letter, marked, and then a different one.
+      const was = mode.target
+      app.key('Key' + was, was.toLowerCase())
+      await delay(200)
+      assert.equal(letter.textContent, was, 'the found letter vanished at once')
+      assert.ok(card.classList.contains('found'), 'nothing marked it as found')
+      await delay(900)
+      assert.ok(letter.textContent !== was, 'the next letter never came')
+      assert.notOk(card.classList.contains('found'))
+
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      await delay(120)
+      assert.ok(card.hidden, 'the prompt is still up over the pause screen')
+      assert.deepEqual(app.errors, [])
+    } finally {
+      app.close()
+    }
+  })
+
+  test('toddlers are not asked to find anything', async () => {
+    const app = await openApp()
+    try {
+      app.$('#go').click()
+      await delay(420)
+      assert.equal(app.win.kidbored.phase, 'playing')
+      assert.ok(app.$('#prompt').hidden)
     } finally {
       app.close()
     }

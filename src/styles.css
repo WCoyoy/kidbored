@@ -189,6 +189,53 @@ details p.fineprint { margin-top: 4px; }
 }
 .hold.small span { width: 72px; }
 
+/* ---------- The letter to find ---------- */
+
+/* Must stay inside the top fifth, which belowPrompt() keeps clear of keys. */
+.prompt {
+  position: fixed;
+  top: 2.7%;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: .23em;
+  padding: .1em .14em .1em .25em;
+  transform: translateX(-50%);
+  border: .04em solid var(--ink);
+  border-radius: .45em;
+  background: #fff8e8;
+  box-shadow: 0 .05em #d8b993, 0 .1em var(--ink);
+  font-size: min(10vh, 14vw);
+  pointer-events: none;
+}
+.prompt[hidden] { display: none; }
+.prompt img { width: .92em; }
+#prompt-label { min-width: 2em; font-size: .44em; font-weight: 800; text-align: center; }
+#prompt-letter {
+  display: grid;
+  place-items: center;
+  width: 1.23em;
+  height: 1.19em;
+  padding-bottom: .04em;
+  border: .04em solid var(--ink);
+  border-radius: .27em;
+  background: #ffda65;
+  box-shadow: inset 0 -.075em #ffb149;
+  color: #282040;
+  font-weight: 900;
+  line-height: 1;
+}
+.prompt.found #prompt-letter { background: #83ebbb; box-shadow: inset 0 -.075em #44ce93; }
+.prompt.found::after {
+  content: '\2605';
+  position: absolute;
+  right: -.98em;
+  color: #ffdc6c;
+  font-size: .84em;
+  transform: rotate(12deg);
+}
+
 /* ---------- In-play hint ---------- */
 
 .hint {
