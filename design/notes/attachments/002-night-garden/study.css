@@ -201,21 +201,32 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
 @keyframes hide { to { opacity: 0; visibility: hidden } }
 #pause { pointer-events: auto; border: 2px solid #ede6ff77; width: 48px; height: 48px; border-radius: 50%; fill: var(--sheet); background-color: #221943ce; font-size: 22px }
 #pause:hover { background-color: #372a70 }
-#pause:hover::after, #pause:focus-visible::after { content: 'Hold to pause'; position: absolute; top: 56px; right: 0; background: #18153d; padding: 7px 12px; white-space: nowrap; font-size: 14px; border-radius: 10px }
+.escape:has(#pause:hover)::after, .escape:has(#pause:focus-visible)::after { content: 'Hold to pause'; position: absolute; top: 56px; right: 0; background: #18153d; padding: 7px 12px; white-space: nowrap; font-size: 14px; border-radius: 10px }
 .ring, .speck { position: absolute; border-radius: 100%; z-index: -1 }
-.ring { border: 4px solid #fffbdb; transform: translate(-50%,-50%) }
+#playfield { isolation: isolate }
+.ring { border: 4px solid #fffbdb; translate: -50% -50% }
 .speck.star { border-radius: 0; clip-path: polygon(50% 0, 64% 34%, 100% 38%, 73% 63%, 79% 100%, 50% 80%, 19% 100%, 26% 63%, 0 38%, 36% 34%) }
 .hold { position: relative; isolation: isolate; touch-action: none; overflow: hidden; -webkit-touch-callout: none }
 .hold::before { content: ''; position: absolute; z-index: -1; inset: 0; background: #cab6ff; transform-origin: left; transform: scaleX(0) }
 .hold.holding::before { transform: scaleX(1); transition: transform 2s linear }
 #pause.holding::before { background: var(--iris) }
 /* Pause and finish frame the entire saved picture beside the controls. */
-.review { background: radial-gradient(ellipse at bottom,#4b3671,#1f1943 85%) }
+.review {
+  min-height: 100svh;
+  background:
+    radial-gradient(circle at 8% 13%, #ffe399 0 3px, transparent 4px),
+    radial-gradient(circle at 22% 89%, #aa97ed 0 4px, transparent 5px),
+    radial-gradient(circle at 46% 9%, #fff3ba 0 3px, transparent 4px),
+    radial-gradient(circle at 78% 21%, #b799eb 0 4px, transparent 5px),
+    radial-gradient(circle at 89% 87%, #ffe399 0 3px, transparent 4px),
+    radial-gradient(circle, #ffffff44 1px, transparent 2px) 0 0 / 137px 131px,
+    radial-gradient(ellipse at bottom,#524084,#1f1943 85%) #1f1943;
+}
 .review #garden {
-  width: min(56vw,76vh * var(--aspect));
+  width: min(54vw,76vh * var(--aspect));
   height: auto;
-  aspect-ratio: var(--aspect);
-  top: 50%; left: 33%; transform: translate(-50%,-50%) rotate(-2deg);
+  box-sizing: content-box; aspect-ratio: var(--aspect);
+  top: 50%; left: 32%; transform: translate(-50%,-50%) rotate(-2deg);
   border: clamp(7px,1vw,16px) solid var(--sheet);
   border-radius: 24px;
   box-shadow: 0 7px #181239, 0 20px 40px #1812396b;
@@ -235,12 +246,12 @@ h2 { font-size: 36px; letter-spacing: -1px; font-weight: 850 }
 .warnings svg { width: 19px; height: 19px }
 .finished #save { width: 100%; color: white; margin-bottom: 26px }
 @media (max-width: 1140px) {
-  .review #garden { left: 29%; width: min(51vw,72vh * var(--aspect)) }
+  .review #garden { left: 29%; width: min(49vw,72vh * var(--aspect)) }
   .tray { width: 37vw }
 }
 @media (max-width: 860px), (max-aspect-ratio: 1/1) {
   #overlay { justify-content: center; align-items: center; padding: 20px 12px }
-  .review #garden { position: static; transform: rotate(-2deg); width: min(92%, 620px, 41vh * var(--aspect)); height: auto; margin: 0 auto 26px; display: block }
+  .review #garden { flex: none; position: static; transform: rotate(-2deg); width: min(87%, 620px, 39vh * var(--aspect)); height: auto; margin: 0 auto 26px; display: block }
   .review { overflow-y: auto; display: flex; flex-direction: column; min-height: 100svh; justify-content: center; padding: 15px 0 35px }
   .review #overlay { position: static; padding: 0; overflow: visible }
   .tray { width: min(420px,94%); padding: 19px }
