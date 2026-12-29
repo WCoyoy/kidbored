@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 92">
+  <defs>
+    <g id="letters" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path id="k" d="M44 22l5 51m24-39L48 57m10-9 21 21"/>
+      <path id="i" d="M98 37l-2 33m3-53v1"/>
+      <path id="d" d="M150 17v51m0-19a17 18 0 1 0 0 .1"/>
+      <path id="b" d="M174 17v51m0-18a17 18 0 1 1 0 .1"/>
+      <circle id="o" cx="244" cy="52" r="18"/>
+      <path id="r" d="M284 35v35m0-17q1-20 18-19"/>
+      <path id="e" d="M316 52h33c0-26-34-25-34 0 0 18 14 24 30 16" transform="rotate(-8 332 52)"/>
+      <path id="last" d="M399 20l-4 51m1-18a17 18 0 1 0 0 .1"/>
+    </g>
+  </defs>
+  <g transform="translate(13 0) scale(.94 1)">
+    <use href="#letters" stroke="#302943" stroke-width="21" y="3"/>
+    <use href="#letters" stroke="#302943" stroke-width="21"/>
+    <g stroke-width="15" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#k" stroke="#ff806b"/>
+      <use href="#i" stroke="#ffcc44"/>
+      <use href="#d" stroke="#63d4b3"/>
+      <use href="#b" stroke="#a18afa"/>
+      <use href="#o" stroke="#ff829f"/>
+      <use href="#r" stroke="#ffc444"/>
+      <use href="#e" stroke-width="12" stroke="#61cbea"/>
+      <use href="#last" stroke="#8ad488"/>
+    </g>
+  </g>
+<path d="M31 31 20 20m6 25L7 42m20 16-12 6" stroke="#302943" stroke-width="5" stroke-linecap="round"/></svg>

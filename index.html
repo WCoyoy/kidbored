@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <title>KidBored</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
@@ -12,63 +12,71 @@
 
     <!-- Parent start screen. Also supplies the user gesture AudioContext needs. -->
     <section id="start" class="screen">
-      <div class="panel">
-        <h1 class="logo">kid<span>bored</span></h1>
-        <p class="tagline">Let them mash. It builds something.</p>
+      <div class="setup">
+        <h1><img src="./src/wordmark.svg" alt="kidbored"></h1>
+        <p class="tagline">Turn keyboard taps into art and music.</p>
+        <div class="panel">
+          <fieldset class="group">
+            <legend>Who's playing?</legend>
+            <div class="choices" id="age-choices">
+              <button class="choice" data-age="toddler" aria-pressed="true">
+                <img src="./src/bear.svg" alt="">
+                <strong>Toddler</strong><span>Ages 1–3</span>
+              </button>
+              <button class="choice" data-age="preschool" aria-pressed="false">
+                <img src="./src/bunny.svg" alt="">
+                <strong>Preschool</strong><span>Ages 4–5</span>
+              </button>
+            </div>
+          </fieldset>
 
-        <fieldset class="group">
-          <legend>Who's playing?</legend>
-          <div class="choices" id="age-choices">
-            <button class="choice" data-age="toddler" aria-pressed="true">
-              <strong>Toddler</strong><span>1&ndash;3 &middot; colors &amp; cause-effect</span>
-            </button>
-            <button class="choice" data-age="preschool" aria-pressed="false">
-              <strong>Preschool</strong><span>4&ndash;5 &middot; letters &amp; targets</span>
-            </button>
-          </div>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend>Play for</legend>
-          <div class="choices small" id="timer-choices">
-            <button class="choice" data-min="0" aria-pressed="false">No limit</button>
-            <button class="choice" data-min="5" aria-pressed="false">5 min</button>
-            <button class="choice" data-min="10" aria-pressed="true">10 min</button>
-            <button class="choice" data-min="20" aria-pressed="false">20 min</button>
-          </div>
-          <div class="custom-time">
-            <label for="custom-min">or set your own</label>
-            <input
-              id="custom-min"
-              type="number"
-              min="1"
-              max="120"
-              step="1"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="min"
-            />
+          <fieldset class="group">
+            <legend>Play time</legend>
+            <div class="choices" id="timer-choices">
+              <button class="choice" data-min="0" aria-pressed="false">No limit</button>
+              <button class="choice" data-min="5" aria-pressed="false">5 min</button>
+              <button class="choice" data-min="10" aria-pressed="true">10 min</button>
+              <button class="choice" data-min="20" aria-pressed="false">20 min</button>
+              <input id="custom-min" type="number" min="1" max="120" step="1" inputmode="numeric"
+                autocomplete="off" placeholder="Custom" aria-label="Custom time in minutes" aria-describedby="custom-note">
+            </div>
             <span class="custom-note" id="custom-note" role="status"></span>
-          </div>
-        </fieldset>
+          </fieldset>
 
-        <fieldset class="group">
-          <legend>Music</legend>
-          <div class="choices" id="music-choices">
-            <button class="choice" data-music="song" aria-pressed="true">
-              <strong>A song</strong><span>Greensleeves, with an organ that grows as they play</span>
-            </button>
-            <button class="choice" data-music="groove" aria-pressed="false">
-              <strong>The groove</strong><span>The original loop and band, with a bell for every key</span>
-            </button>
-            <button class="choice" data-music="off" aria-pressed="false">
-              <strong>Quiet</strong><span>No music &mdash; painting, cheers and letters only</span>
-            </button>
-          </div>
-        </fieldset>
-
-        <button id="go" class="go">Start</button>
-        <p class="fineprint" id="lock-note"></p>
+          <fieldset class="group">
+            <legend>Music</legend>
+            <div class="choices" id="music-choices">
+              <button class="choice" data-music="song" aria-pressed="true">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="#ff8ca8">
+                  <path d="M14 33V11l25-6v23h-3V15l-19 5v13Z"/>
+                  <ellipse cx="10" cy="35" rx="7" ry="6"/><ellipse cx="32" cy="30" rx="7" ry="6"/>
+                </svg>
+                <strong>A song</strong><span>Greensleeves</span>
+              </button>
+              <button class="choice" data-music="groove" aria-pressed="false">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="#65d7bf">
+                  <path d="M6 20v15c0 11 36 11 36 0V20Z"/>
+                  <path d="m7 24 7 15 10-12 10 12 7-15" fill="#ffcc59"/>
+                  <ellipse cx="24" cy="20" rx="18" ry="7" fill="#fff6db"/>
+                  <path d="M6 4l13 14M43 4 29 19" stroke-width="3.5"/>
+                </svg>
+                <strong>Groove</strong><span>Band &amp; bells</span>
+              </button>
+              <button class="choice" data-music="off" aria-pressed="false">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="#9ccaff">
+                  <path d="M6 17h8L26 7v34L14 31H6Q4 31 4 29V19Q4 17 6 17Z"/>
+                  <path d="m34 19 10 10m0-10L34 29" stroke-width="3.5"/>
+                </svg>
+                <strong>Quiet</strong><span>No music</span>
+              </button>
+            </div>
+          </fieldset>
+          <button id="go" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4Q4 0 8 2L21 10Q24 12 21 14L8 22Q4 24 4 20Z"/></svg>Start playing</button>
+        </div>
+        <details>
+          <summary>Keyboard lock &amp; exit tips</summary>
+          <p class="fineprint" id="lock-note"></p>
+        </details>
       </div>
     </section>
 
