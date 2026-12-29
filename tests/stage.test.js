@@ -100,6 +100,47 @@ suite('stage — keep layer', () => {
     assert.equal(painted, 0, 'keep layer was not cleared between sessions')
   })
 
+  test('leaving fullscreen and coming back costs the picture nothing', () => {
+    // Pausing shrinks the window and resuming grows it. Scaling the scaled
+    // copy each time left the drawing softer after every pause.
+    const real = ['innerWidth', 'innerHeight'].map((k) => [k, Object.getOwnPropertyDescriptor(window, k)])
+    const size = (w, h) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: w })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: h })
+    }
+    try {
+      size(800, 500)
+      const s = makeStage()
+      for (let x = 0; x < 800; x += 4) {
+        s.kctx.fillStyle = x % 8 ? '#ff0000' : '#00ff00'
+        s.kctx.fillRect(x, 0, 4, 500)
+      }
+      s.revision++
+      const before = s.toPNG()
+      for (let i = 0; i < 3; i++) {
+        size(640, 300)
+        s.resize()
+        const small = s.picture()
+        assert.close(small.width / small.height, 1.6, 0.01, 'the saved picture was squashed')
+        assert.ok(s.toPNG() === before, 'the picture changed shape while paused')
+        size(800, 500)
+        s.resize()
+      }
+      const strip = [...s.kctx.getImageData(0, 10, 40 * s.dpr, 1).data]
+      assert.ok(strip.every((v, i) => i % 4 === 2 || v === 0 || v === 255), 'the stripes blurred together')
+
+      // And once they paint again, that is the picture.
+      size(640, 300)
+      s.resize()
+      s.kctx.fillRect(0, 0, 640, 300)
+      s.revision++
+      assert.ok(s.toPNG() !== before, 'new paint is missing from the picture')
+      assert.equal(s.picture().width, s.keep.width)
+    } finally {
+      for (const [k, d] of real) Object.defineProperty(window, k, d)
+    }
+  })
+
   test('exports a PNG data URL with an opaque background', () => {
     const s = makeStage()
     const url = s.toPNG()

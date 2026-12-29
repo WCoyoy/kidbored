@@ -1,6 +1,7 @@
 /** Soft glowing blob, permanently added to the keep layer. */
 export function stampBloom(stage, x, y, hue, r) {
   const c = stage.kctx
+  stage.revision++
   c.save()
   c.globalCompositeOperation = 'lighter'
 
@@ -36,6 +37,7 @@ export function stampBloom(stage, x, y, hue, r) {
 
 export function stampLetter(stage, x, y, hue, ch, size) {
   const c = stage.kctx
+  stage.revision++
   c.save()
   c.globalCompositeOperation = 'lighter'
   c.translate(x, y)
@@ -53,6 +55,7 @@ export function stampLetter(stage, x, y, hue, ch, size) {
 
 export function stampTrail(stage, x, y, hue, r) {
   const c = stage.kctx
+  stage.revision++
   c.save()
   c.globalCompositeOperation = 'lighter'
   const g = c.createRadialGradient(x, y, 0, x, y, r)
@@ -125,6 +128,7 @@ export function spaceSpot(n, w, h) {
  */
 export function pressSpace(stage, n) {
   const c = stage.kctx
+  stage.revision++
   const centre = spaceSpot(1, stage.w, stage.h)
   const spot = spaceSpot(n, stage.w, stage.h)
 

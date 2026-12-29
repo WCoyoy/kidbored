@@ -8,7 +8,6 @@ import { resolveKey } from './input/keys.js'
 import { ToddlerMode } from './modes/toddler.js'
 import { PreschoolMode } from './modes/preschool.js'
 import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
-import { holdToConfirm } from './shell/hold.js'
 import { parseMinutes, MAX_MINUTES } from './shell/duration.js'
 import { wirePause } from './shell/pause.js'
 
@@ -16,8 +15,8 @@ const $ = (sel) => document.querySelector(sel)
 
 const stageEl = $('#stage')
 const startScreen = $('#start')
-const doneScreen = $('#done')
-const pauseScreen = $('#pause')
+const reviewScreen = $('#review')
+const saveButton = $('#save')
 const hint = $('#hint')
 const promptCard = $('#prompt')
 const promptLabel = $('#prompt-label')
@@ -170,15 +169,13 @@ function finish() {
   if (music) music.stop()
   hint.hidden = true
   const played = laps > 0 ? ` \u00b7 played Greensleeves ${laps}\u00d7` : ''
-  $('#done-stats').textContent = (mode ? mode.summary() : '') + played
-  doneScreen.hidden = false
+  showReview('All done!', (mode ? mode.summary() : '') + played, true)
   document.body.classList.add('idle')
 }
 
 function hideScreens() {
   startScreen.hidden = true
-  doneScreen.hidden = true
-  pauseScreen.hidden = true
+  reviewScreen.hidden = true
 }
 
 async function exitToStart() {
@@ -196,12 +193,53 @@ async function exitToStart() {
   }
 }
 
-holdToConfirm($('#unlock'), 2, () => void exitToStart())
+/* -------------------------------------------- the picture and its controls */
 
-$('#save').addEventListener('click', () => {
+/** Which version of the picture was last saved. */
+let savedRevision = -1
+
+function showReview(title, note, finished = false) {
+  $('#review-title').textContent = title
+  $('#review-note').textContent = note
+  $('#review-warning').textContent = finished
+    ? 'Hold for 2 seconds to leave this picture.'
+    : 'Both of these clear the picture. Hold for 2 seconds.'
+  reviewScreen.classList.toggle('finished', finished)
+  reviewScreen.querySelector('[data-action="continue"]').hidden = finished
+  reviewScreen.querySelector('[data-action="restart"]').hidden = finished
+  $('#picture').replaceChildren(stage.picture())
+  updateSave()
+  reviewScreen.hidden = false
+  reviewScreen.scrollTop = 0
+  $('#review-title').focus({ preventScroll: true })
+}
+
+function timeLeft() {
+  if (limitMinutes <= 0) return 'No time limit'
+  const seconds = Math.max(0, Math.ceil(remaining))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} left`
+}
+
+/**
+ * One download per version of the picture. Save is a single tap on a screen a
+ * child may still be mashing, and without this they fill the Downloads folder.
+ */
+function updateSave() {
+  const sent = savedRevision === stage.revision
+  saveButton.disabled = sent
+  // Not "Saved": all we can know is that the browser was asked.
+  saveButton.querySelector('span').textContent = sent ? 'Download started' : 'Save picture'
+}
+
+saveButton.addEventListener('click', () => {
+  if (savedRevision === stage.revision) return
+  savedRevision = stage.revision
+  updateSave()
+  const now = new Date()
+  const local = new Date(now - now.getTimezoneOffset() * 60000)
   const a = document.createElement('a')
   a.href = stage.toPNG()
-  a.download = `kidbored-${new Date().toISOString().slice(0, 10)}.png`
+  a.download = `kidbored-${local.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`
   a.click()
 })
 
@@ -220,7 +258,7 @@ function pause() {
   // droning under the overlay.
   if (music) music.silence()
   hint.hidden = true
-  pauseScreen.hidden = false
+  showReview('Paused', timeLeft())
   document.body.classList.add('idle')
 }
 
@@ -228,13 +266,13 @@ async function resume() {
   if (phase !== 'paused') return
   await engage(document.documentElement)
   if (music) music.start()
-  pauseScreen.hidden = true
+  reviewScreen.hidden = true
   hint.hidden = false
   document.body.classList.remove('idle')
   phase = 'playing'
 }
 
-wirePause(pauseScreen, {
+wirePause(reviewScreen, {
   onContinue: () => void resume(),
   onRestart: () => void begin(),
   onMenu: () => void exitToStart(),

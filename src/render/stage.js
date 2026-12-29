@@ -15,6 +15,10 @@ export class Stage {
   cursor = 0
   raf = 0
   last = 0
+  /** Goes up whenever the picture changes, so two moments can be compared. */
+  revision = 0
+  /** The picture as it was before a resize, until something new is painted. */
+  original = null
 
   constructor(el) {
     this.el = el
@@ -34,10 +38,11 @@ export class Stage {
     const h = window.innerHeight
 
     // Preserve what they've already drawn across a resize / monitor change.
-    const prev = document.createElement('canvas')
-    prev.width = this.keep.width
-    prev.height = this.keep.height
-    if (this.keep.width > 0) prev.getContext('2d').drawImage(this.keep, 0, 0)
+    // Always scale from the original: pausing leaves fullscreen and resuming
+    // goes back, and scaling a scaled copy each way blurs the picture a little
+    // more on every pause.
+    const prev = this.untouched() ?? copyOf(this.keep)
+    this.original = this.w > 0 ? { canvas: prev, revision: this.revision } : null
 
     this.w = w
     this.h = h
@@ -111,22 +116,37 @@ export class Stage {
     cancelAnimationFrame(this.raf)
   }
 
+  /** The pre-resize picture, if nothing has been painted since. */
+  untouched() {
+    return this.original?.revision === this.revision ? this.original.canvas : null
+  }
+
   clearKeep() {
+    this.revision++
     this.kctx.save()
     this.kctx.setTransform(1, 0, 0, 1, 0, 0)
     this.kctx.clearRect(0, 0, this.keep.width, this.keep.height)
     this.kctx.restore()
   }
 
-  toPNG() {
+  /**
+   * Just the art, on its background: no prompt, cursor or live effects. In the
+   * shape it was painted in, even if the window has changed shape since.
+   */
+  picture() {
+    const art = this.untouched() ?? this.keep
     const out = document.createElement('canvas')
-    out.width = this.keep.width
-    out.height = this.keep.height
+    out.width = art.width
+    out.height = art.height
     const c = out.getContext('2d')
     c.fillStyle = '#0d1017'
     c.fillRect(0, 0, out.width, out.height)
-    c.drawImage(this.keep, 0, 0)
-    return out.toDataURL('image/png')
+    c.drawImage(art, 0, 0)
+    return out
+  }
+
+  toPNG() {
+    return this.picture().toDataURL('image/png')
   }
 
   step(dt) {
@@ -200,6 +220,14 @@ export class Stage {
     ctx.restore()
     ctx.globalAlpha = 1
   }
+}
+
+function copyOf(canvas) {
+  const copy = document.createElement('canvas')
+  copy.width = canvas.width
+  copy.height = canvas.height
+  if (canvas.width > 0) copy.getContext('2d').drawImage(canvas, 0, 0)
+  return copy
 }
 
 function drawStar(ctx, x, y, r, angle, color) {
