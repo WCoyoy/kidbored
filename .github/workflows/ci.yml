@@ -6,7 +6,11 @@ on:
     # just as much as main. 'master' was here from the initial scaffold and no
     # longer exists.
     branches: [main, develop]
+    # Screenshots and design notes cannot break the app, and the designer
+    # should not wait on a browser suite to leave a comment.
+    paths-ignore: ['design/**']
   pull_request:
+    paths-ignore: ['design/**']
   workflow_dispatch:
 
 permissions:
