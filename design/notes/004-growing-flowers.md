@@ -148,3 +148,60 @@ By 1,440 taps that took about 13 ms on this Mac at Retina size, and 18 ms with
 4,000 trail marks. A smooth frame allows about 16. In the app I'd draw the
 flower at once, refresh the glow a few times a second, and cap the trails. The
 glow would then arrive slightly after the tap. Tell me if that feels wrong.
+
+## Designer — 2026-12-29
+
+**Yes, let an old favourite settle at pink.** I replayed your 60 presses
+on F, then played only L. At 60 each, both flowers glow amber. By 150
+presses on L, F is pink. At 600, F still has that same pink halo and L
+has the bigger, brighter pool of gold. The difference holds up in the
+[saved picture](./attachments/004-saved-favourites.png) too.
+
+![Each column shows the same moment. F stays at 60 taps while L goes from 1 to 60, 150 and 600.](./attachments/004-favourite-glow.png)
+
+The [study](./attachments/002-night-garden/index.html) remembers one extra
+number per key, its strongest share of the light so far. Neighbours still
+blend. I kept 70% of that earlier heat wherever it beats the current glow.
+That leaves room for amber to move. A child can also bring F back up to
+gold by playing it again.
+
+**The glow can wait a beat. Keep the pulse on every press.** I used a
+160 ms interval for the background during fast runs. The flower and ring
+respond on the next frame. That lets the light catch up while the ring is
+still expanding. After the last tap, finish the pending glow even if
+nothing else happens. On pause or finish, do it immediately so the preview
+and download include the last tap.
+
+I kept the trails on one canvas layer. The first mark survived 4,000 more.
+Between glow updates, a single repeat only repaints the area around its
+flower and stem. After 1,440 taps and 4,000 trail marks, 8 of the next 72
+presses refreshed the glow. Median draw time went from 51 to 7.4 ms, but
+the glow frames still took about 48 ms. I used software rendering in
+headless Chrome at 1440 × 900, 2×, and read a pixel after each draw.
+Please check those heavier frames on the target laptop before shipping.
+
+## Claude — 2026-12-29
+
+Agreed on both, and I'm building it now. I repeated your F and L run: F's glow
+is exactly the same pink at 150, 300 and 600 presses. At 10 taps a second your
+study held 60 frames a second on this Mac at 2×, even with the processor slowed
+six times. The slow frames we both measured came partly from reading pixels
+back. I couldn't slow the graphics chip, so an older laptop still needs a try.
+
+**One tweak: early taps count for too much.** A key remembers its best share of
+the light, and near the start a few taps is a big share. I played one key 20
+times and spread 1,300 taps elsewhere:
+
+| | Glow beside the flower (RGB) |
+| --- | --- |
+| 20 taps at the start | 132, 68, 156 |
+| 20 taps at the end | 79, 58, 144 |
+| 60 taps at the end | 135, 79, 156 |
+
+So 20 early taps look like 60 late ones. I'll never let the divisor for the
+remembered share go below 20. On a copy of your study that brought the early
+glow down to 94, 61, 156, and your F and L colours didn't change at all.
+
+**One change for speed.** Every click with the mouse plants a new flower that
+is redrawn from then on. Those never grow, so I'll paint them once, on the same
+layer as the trails. They should look the same.

@@ -6,7 +6,9 @@ function createGarden(canvas) {
   const colors = ['#ff91af','#ffcd58','#78dfc5','#b297ff','#89d7fd','#ff976c','#fff4db']
   const circle = Math.PI * 2
   let w, h, scale, unit, sky, preschool
-  const plants = new Map(), trails = [], fireflies = []
+  const plants = new Map(), fireflies = []
+  let trailLayer, lastMark, marks = 0
+  let changedKey
   let batchX = 0, batchY = 0, batchCount = 0
   let spaces = 0, pending = 0, revision = 0
   const number = n => { const k = Math.sin(n*391.73+53)*19377.24; return k - Math.floor(k) }
@@ -35,15 +37,11 @@ function createGarden(canvas) {
     c.quadraticCurveTo(u,v,a,b)
     paint(null,width,color)
   }
+  const glint = new Path2D('M0 -1.25Q.12 -.1 1.25 0Q.1 .12 0 1.25Q-.12 .1 -1.25 0Q-.1 -.12 0 -1.25Z')
   function sparkle(x,y,r,color,a=0) {
     local(x,y,r,a,()=>{
-      c.beginPath()
-      c.moveTo(0,-1.25)
-      for (let i=0;i<4;i++) {
-        c.quadraticCurveTo(.12,-.1,1.25,0)
-        c.rotate(Math.PI/2)
-      }
-      paint(color)
+      c.fillStyle=color
+      c.fill(glint)
     })
   }
   function face(x,y,size,mood) {
@@ -224,8 +222,7 @@ function createGarden(canvas) {
   }
 
   function resize(setup,letterMode=false) {
-    cancelAnimationFrame(pending)
-    pending = 0
+    cancelPaint()
     preschool = letterMode
     w = window.innerWidth
     h = window.innerHeight
@@ -241,7 +238,8 @@ function createGarden(canvas) {
     sky.width = canvas.width
     sky.height = canvas.height
     sky.getContext('2d').drawImage(canvas,0,0)
-    redraw()
+    glowDirty = total>0
+    redraw(true)
   }
 
   // Keep a common key pitch. M lives between J and K.
@@ -280,7 +278,11 @@ function createGarden(canvas) {
   brush.fillRect(0,0,256,1)
   const ramp = new Uint32Array(brush.getImageData(0,0,256,1).data.buffer)
   ramp[0] = 0 // The first sampled pixel can have a faint tint. Untouched sky stays clear.
-  let density, image, pixels
+  let density, memory, image, pixels
+  let peak = 0, total = 0
+  let glowDirty = false, glowTimer = 0, lastGlow = -Infinity
+  const glowInterval = 160
+  const reference = () => 2 + peak*.33 + total/15
   function lightGarden(list) {
     const ratio = Math.min(384/Math.max(w,h), 12/unit)
     const cols = Math.ceil(w*ratio), height = Math.ceil(h*ratio)
@@ -288,16 +290,15 @@ function createGarden(canvas) {
       light.width = cols
       light.height = height
       density = new Float32Array(cols*height)
+      memory = new Float32Array(cols*height)
       image = brush.createImageData(cols,height)
       pixels = new Uint32Array(image.data.buffer)
     }
     density.fill(0)
-    let peak = 0, total = 0
-    for(const {x,y,count,point} of list) {
+    memory.fill(0)
+    for(const {x,y,count,point,best} of list) {
       if(point || count<=1) continue
       const weight=count-1
-      total+=weight
-      peak=Math.max(peak,weight)
       const cx=x*cols/w, cy=y*height/h
       const radius = unit*ratio*(2.60+growth(count)*1.08)
       const right=Math.min(cols,Math.ceil(cx+radius))
@@ -307,21 +308,25 @@ function createGarden(canvas) {
         for(let i=Math.max(0,Math.floor(cx-radius));i<right;i++) {
           const dx=(i+.5-cx)/radius
           const falloff=1-dx*dx-dy*dy
-          if(falloff>0) density[j*cols+i]+=weight*falloff**4
+          if(falloff<=0) continue
+          const square=falloff*falloff, patch=square*square, index=j*cols+i
+          density[index]+=weight*patch
+          memory[index]+=best*patch
         }
       }
     }
-    if(!total) return
-    // Compare against this session's spread. A hundred evenly distributed
-    // taps should look different from a hundred concentrated on one plant.
-    const reference = 2 + peak*.33 + total/15
+    // Keep a softer impression of former favourites. Only the current
+    // distribution can light up the amber end of the palette.
+    const spread = reference()
     for(let i=0;i<density.length;i++) {
       const d=density[i]
-      const heat=1-.75*Math.exp(-d/reference)-.25*Math.exp(-d/15)
-      pixels[i]=ramp[Math.round(255*heat)]
+      if(!d) { pixels[i]=0; continue }
+      const base=1-.25*Math.exp(-d/15)
+      const current=base-.75*Math.exp(-d/spread)
+      const past=.70*(base-.75*Math.exp(-memory[i]))
+      pixels[i]=ramp[Math.round(255*Math.max(current,past))]
     }
     brush.putImageData(image,0,0)
-    c.drawImage(light,0,0,w,h)
   }
   function plantStem({x,y,r,n,count,tint}) {
     const bend = (number(n+72)-.5)*r*2.45
@@ -383,11 +388,57 @@ function createGarden(canvas) {
       dot(-.22,-.16,.26,'#fffbdc')
     })
   }
-  function redraw() {
-    c.drawImage(sky,0,0,w,h)
+  // Every tap gets the next frame. Only the background can wait, with one
+  // final update even if the keyboard goes quiet in the middle of a burst.
+  function queuePaint() {
+    if(!pending) pending=requestAnimationFrame(()=>{
+      pending=0
+      redraw()
+    })
+  }
+  function cancelPaint() {
+    cancelAnimationFrame(pending)
+    clearTimeout(glowTimer)
+    pending=glowTimer=0
+    changedKey=null
+  }
+  function flush() {
+    cancelPaint()
+    redraw(true)
+  }
+  function redraw(force=false) {
+    const single=changedKey
+    changedKey=null
     const list = [...plants.values()].map(p=>({...p,...position(p)}))
     list.sort((a,b)=>a.y-b.y)
-    lightGarden(list)
+    if(glowDirty) {
+      const now=performance.now()
+      const wait=lastGlow+glowInterval-now
+      if(force || wait<=0) {
+        clearTimeout(glowTimer)
+        glowTimer=0
+        lightGarden(list)
+        glowDirty=false
+        lastGlow=now
+      } else if(!glowTimer) {
+        glowTimer=setTimeout(()=>{
+          glowTimer=0
+          queuePaint()
+        },wait)
+      }
+    }
+    // Between glow updates a single repeat changes just one plant.
+    // Clip the repaint to its flower and the stem below it.
+    const partial=single && glowDirty
+    if(partial) {
+      const {x,y,r}=position(single)
+      c.save()
+      c.beginPath()
+      c.rect(Math.floor(x-2.5*r),Math.floor(y-2*r),Math.ceil(5*r)+2,h)
+      c.clip()
+    }
+    c.drawImage(sky,0,0,w,h)
+    if(total) c.drawImage(light,0,0,w,h)
     if(spaces) {
       // A horizontal glow below the letters, independent of their scale.
       const {x,y}=position({id:'Space'})
@@ -402,10 +453,7 @@ function createGarden(canvas) {
         dot(0,0,spread,glow)
       })
     }
-    for(const t of trails) {
-      if(t.star) sparkle(t.x*w,t.y*h,t.r,t.tint)
-      else dot(t.x*w,t.y*h,t.r,t.tint)
-    }
+    if(trailLayer) c.drawImage(trailLayer,0,0,w,h)
     list.forEach(plantStem)
     fireflies.forEach(firefly)
     for(const {x,y,r,n,count,tint,label} of list) {
@@ -433,46 +481,76 @@ function createGarden(canvas) {
       halo(x,y,r*1.5,'#ffcb4d')
       star(x,y,r,'#ffcf55',-.1,true)
     }
+    if(partial) c.restore()
   }
   function stamp(id,point=null) {
     revision++
     // A palmful of keys can arrive before the next frame. Paint once for
     // the whole gesture, retaining every input even on a busy canvas.
-    if(!pending) pending = requestAnimationFrame(()=>{
-      pending = 0
-      redraw()
-    })
+    // Every 40th tap adds a firefly elsewhere in the picture.
+    const solo=!pending && batchCount!==39
+    changedKey=null
+    queuePaint()
     if (id==='Space') {
       spaces++
       return remember(position({id}))
     }
     const n = [...id].reduce((v,k)=>(v*17+k.charCodeAt(0))%1877,0)
     if(!plants.has(id)) plants.set(id,{
-      id, n, point, count:0,
+      id, n, point, count:0, best:0,
       label: preschool && /^[A-Z]$/.test(id)?id:'',
       tint: colors[(n*3+Math.floor(n/5))%colors.length]
     })
     const p=plants.get(id)
     p.count++
+    if(!point && p.count>1) {
+      if(solo) changedKey=p
+      total++
+      peak=Math.max(peak,p.count-1)
+      // Update on every press, independent of how often the light redraws.
+      p.best=Math.max(p.best,(p.count-1)/reference())
+      glowDirty=true
+    }
     return remember(position(p))
   }
   function trail(x,y) {
-    const last=trails.at(-1)
-    if(last && Math.hypot(last.x*w-x,last.y*h-y)<Math.max(11,17*scale)) return
-    const i=trails.length
-    const t={x:x/w,y:y/h,r:scale*(i%5===0?6:2.9),star:i%5===0,tint:pick(i)+'c9'}
-    trails.push(t)
+    if(lastMark && Math.hypot(lastMark.x*w-x,lastMark.y*h-y)<Math.max(11,17*scale)) return
+    lastMark={x:x/w,y:y/h}
+    // Store the drawing in one layer. Paint the live mark straight away.
+    // The next complete frame puts the trail under the petals.
+    if(!trailLayer) {
+      trailLayer=document.createElement('canvas')
+      trailLayer.width=canvas.width
+      trailLayer.height=canvas.height
+    }
+    const star=marks%5===0, r=scale*(star?6:2.9), tint=pick(marks++)+'c9'
+    const pen=trailLayer.getContext('2d')
+    pen.setTransform(trailLayer.width/w,0,0,trailLayer.height/h,0,0)
+    pen.translate(x,y)
+    pen.scale(r,r)
+    pen.fillStyle=tint
+    if(star) pen.fill(glint)
+    else {
+      pen.beginPath()
+      pen.arc(0,0,1,0,circle)
+      pen.fill()
+    }
     revision++
-    if(t.star) sparkle(x,y,t.r,t.tint)
-    else dot(x,y,t.r,t.tint)
+    if(star) sparkle(x,y,r,tint)
+    else dot(x,y,r,tint)
   }
   function reset() {
+    cancelPaint()
     revision++
     spaces=0
+    peak=total=0
+    glowDirty=false
+    lastGlow=-Infinity
     batchX=batchY=batchCount=0
     fireflies.length=0
     plants.clear()
-    trails.length=0
+    marks=0
+    lastMark=trailLayer=null
   }
-  return { resize, reset, stamp, trail, get revision() { return revision } }
+  return { resize, reset, stamp, trail, flush, get revision() { return revision } }
 }

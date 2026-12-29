@@ -14,10 +14,21 @@ if (location.protocol === 'file:') {
     .then(parts=>{ kit=Object.assign({}, ...parts) })
     .catch(()=>$('#preview-note').append(' Sound modules unavailable.'))
 }
+async function setAudioRunning(running) {
+  if(!engine) return
+  const current=engine
+  try {
+    if(running) await current.resume()
+    else await current.ctx.suspend()
+  } catch(error) {
+    // A restart can close the previous session mid-pause.
+    if(current.ctx.state!=='closed') throw error
+  }
+}
 function startAudio() {
   if (!kit) return
   engine = new kit.AudioEngine()
-  engine.resume()
+  setAudioRunning(true)
   const choice = form.elements.music.value
   if (choice==='song') band = new kit.Music(engine,kit.greensleeves,{mode:preschool?'time':'press'})
   if (choice==='groove') band = new kit.Groove(engine,{arcSource:()=>preschool?(hits%10)/10:(presses%40)/40})
@@ -102,6 +113,7 @@ function play() {
 }
 function tick(now) {
   if(!playing) return
+  now=Math.max(now,lastFrame)
   remaining-=(now-lastFrame)/1000
   lastFrame=now
   band?.update()
@@ -116,9 +128,11 @@ function review(done=false) {
   playing=false
   cancelAnimationFrame(animation)
   cancelHold()
+  // Settle the final press before displaying or downloading this version.
+  garden.flush()
   if (engine) {
     band.silence()
-    engine.ctx.suspend()
+    setAudioRunning(false)
     window.speechSynthesis?.cancel()
   }
   document.body.className=done?'review finished':'review'
@@ -140,7 +154,7 @@ function review(done=false) {
   window.scrollTo(0,0)
 }
 $('#resume').onclick=()=>{
-  engine?.resume()
+  setAudioRunning(true)
   band?.start()
   play()
 }
