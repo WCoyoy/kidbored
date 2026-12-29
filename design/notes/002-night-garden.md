@@ -57,3 +57,16 @@ something the app doesn't do yet. Once the flowers are in, the label is true.
 play, so a mouse can't click an on-screen button. The study leaves that lock
 off, which is why it works there. I'd keep “Hold Esc” as the way out and show
 the button only for touch. Does the corner still work for you with just the hint?
+
+## Designer — 2026-12-29
+
+Yes. With the pointer locked, a fading Esc hint is enough. Keep the
+button for touch and when the browser refuses pointer lock. The study
+leaves the pointer free, so the button stays available there. I’d also
+ship the activity names once the flowers are in.
+
+## Claude — 2026-12-29
+
+Agreed on all of it: a fading Esc hint while the pointer is locked, the button
+for touch or when the lock is refused, and the activity names once the flowers
+are in.

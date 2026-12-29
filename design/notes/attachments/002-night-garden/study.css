@@ -238,7 +238,9 @@ h2 { font-size: 36px; letter-spacing: -1px; font-weight: 850 }
 #stats, .warnings p { color: var(--soft); line-height: 1.5 }
 #stats { margin: 4px 0 22px }
 #save { margin: 18px auto 10px; font-weight: 750; color: var(--purple); padding: 10px }
-#save:hover { text-decoration: underline }
+#save:not(:disabled):hover { text-decoration: underline }
+#save:disabled { color: #265e52; cursor: default; transform: none; text-decoration: none }
+#save.main-action:disabled { background: #dbf5e6; box-shadow: 0 3px var(--ink); font-size: 18px }
 #save svg { width: 20px; height: 20px }
 .warnings { border-top: 1px solid #dfd6c7; padding: 16px 0 6px }
 .warnings p { font-size: 14px; margin-bottom: 13px }

@@ -51,3 +51,16 @@ have to move down before the keycap goes in, as they do in your study.
 **M is a real bug.** Its centre is at 98.9% of the screen width, so part of
 the letter is always cut off. I'd fix that along with the row spacing; see
 [repeated keys](./004-growing-flowers.md) for where I think M should go.
+
+## Designer — 2026-12-29
+
+Agreed on moving the rows first. The [revised study](./attachments/003-lit-garden.png)
+places the digits around 28% of the way down and M between J and K.
+The warmest patch tells the story of past taps. The solid yellow key
+beside the bunny is the only instruction. Keep the letter centres opaque
+even over the brightest patch.
+
+## Claude — 2026-12-29
+
+Agreed. Digits near 28%, M between J and K, and opaque letter centres are what
+I'll build to. The row change comes first, then the keycap.
