@@ -328,3 +328,106 @@ suite('the app itself — does it play', () => {
     }
   })
 })
+
+/**
+ * Headless Chrome refuses pointer lock, so stand in for the browser's half of
+ * it: grant every request and announce every change. What is being tested is
+ * ours, which is when the app asks for the lock and when it lets go.
+ */
+function grantPointerLock(app) {
+  const { win, doc } = app
+  const state = { held: null, requests: 0 }
+  const change = (el) => {
+    state.held = el
+    doc.dispatchEvent(new win.Event('pointerlockchange'))
+  }
+  Object.defineProperty(doc, 'pointerLockElement', { configurable: true, get: () => state.held })
+  win.Element.prototype.requestPointerLock = function () {
+    state.requests++
+    change(this)
+    return Promise.resolve()
+  }
+  doc.exitPointerLock = () => change(null)
+  state.drop = () => change(null)
+  return state
+}
+
+/** Longer than the 1.4s the app waits before asking for a dropped lock back. */
+const PAST_RETRY = 1700
+
+suite('the app itself — the parent gets the mouse back', () => {
+  test('a lock dropped during play is taken back', async () => {
+    // The control: without this, "never asks again" below could pass simply
+    // because the retry had stopped working altogether.
+    const app = await openApp()
+    try {
+      const lock = grantPointerLock(app)
+      app.$('#go').click()
+      await delay(420)
+      assert.ok(lock.held, 'play never locked the pointer')
+      lock.drop()
+      await delay(PAST_RETRY)
+      assert.ok(lock.held, 'a lock lost mid-play was never recovered')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('pausing frees the pointer and leaves it free, and resuming locks it', async () => {
+    const app = await openApp()
+    try {
+      const lock = grantPointerLock(app)
+      app.$('#go').click()
+      await delay(420)
+      // A drop just before the pause leaves a retry already ticking.
+      lock.drop()
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      assert.equal(app.win.kidbored.phase, 'paused')
+      const asked = lock.requests
+      await delay(PAST_RETRY)
+      assert.equal(lock.requests, asked, 'the pause screen took the pointer back')
+      assert.notOk(lock.held, 'the pointer is locked on the pause screen')
+
+      app.$('[data-action="continue"]').click()
+      await delay(300)
+      assert.equal(app.win.kidbored.phase, 'playing')
+      assert.ok(lock.held, 'resuming did not lock the pointer again')
+
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      assert.notOk(lock.held, 'pausing did not let go of a held pointer')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('the timer running out frees the pointer and leaves it free', async () => {
+    const app = await openApp()
+    try {
+      const lock = grantPointerLock(app)
+      const input = app.$('#custom-min')
+      input.value = '1'
+      input.dispatchEvent(new app.win.Event('input', { bubbles: true }))
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      assert.ok(lock.held, 'play never locked the pointer')
+
+      // Take over the frame clock and run the real minute out in one go.
+      let frame = null
+      app.win.requestAnimationFrame = (cb) => { frame = cb; return 1 }
+      await delay(80)
+      assert.ok(frame, 'never caught the main loop')
+      app.win.kidbored.mode.ctx.stage.draw = () => {}
+      let now = app.win.performance.now()
+      for (let i = 0; i < 1400 && app.win.kidbored.phase === 'playing'; i++) frame(now += 50)
+
+      assert.equal(app.win.kidbored.phase, 'done', 'the timer never ran out')
+      assert.notOk(lock.held, 'the finish screen kept the pointer, so Save cannot be clicked')
+      const asked = lock.requests
+      await delay(PAST_RETRY)
+      assert.equal(lock.requests, asked, 'the finish screen took the pointer back')
+    } finally {
+      app.close()
+    }
+  })
+})
