@@ -50,7 +50,7 @@ SHOTS = [
      "The same session after a few minutes. Everything the child pressed is still there -- the screen never clears."),
     ("04-toddler-groove", "age=toddler&music=groove&presses=70&gap=20", 300,
      "Toddler + The groove. Identical visuals; the difference is what you hear."),
-    ("05-preschool-prompt", "age=preschool&music=song&presses=0", 8,
+    ("05-preschool-prompt", "age=preschool&music=song&presses=0", 22,
      "Preschool at the start. The target letter breathes behind an empty screen — this is the clearest it ever gets."),
     ("05b-preschool-letters", "age=preschool&music=song&presses=30", 90,
      "Preschool after a little play. Pressed letters are stamped where the key physically sits on the keyboard."),
