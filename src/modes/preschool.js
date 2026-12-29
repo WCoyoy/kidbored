@@ -1,5 +1,5 @@
 import { hueForRow } from './mode.js'
-import { LETTER_KEYS } from '../input/keys.js'
+import { LETTER_KEYS, ROW_TOP, ROW_BOTTOM } from '../input/keys.js'
 import { stampBloom, stampLetter, stampTrail } from './paint.js'
 
 const WORDS = {
@@ -7,6 +7,16 @@ const WORDS = {
   H: 'hat', I: 'igloo', J: 'jam', K: 'kite', L: 'leaf', M: 'moon', N: 'nest',
   O: 'owl', P: 'pig', Q: 'queen', R: 'rock', S: 'sun', T: 'tree', U: 'umbrella',
   V: 'van', W: 'web', X: 'box', Y: 'yarn', Z: 'zip',
+}
+
+/** Where the number row goes here, leaving the top fifth for the prompt. */
+const PROMPT_ROW_TOP = 0.276
+
+/** Squeeze the rows downward; the bottom row and Space stay where they are. */
+export function belowPrompt(y) {
+  if (y >= ROW_BOTTOM) return y
+  const t = (y - ROW_TOP) / (ROW_BOTTOM - ROW_TOP)
+  return PROMPT_ROW_TOP + t * (ROW_BOTTOM - PROMPT_ROW_TOP)
 }
 
 /**
@@ -38,7 +48,7 @@ export class PreschoolMode {
   onKey(k) {
     const { stage, audio, music } = this.ctx
     const x = k.x * stage.w
-    const y = k.y * stage.h
+    const y = belowPrompt(k.y) * stage.h
     const hue = hueForRow(k.row, k.x)
 
     this.presses++

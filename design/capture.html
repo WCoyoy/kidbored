@@ -63,7 +63,8 @@
 
             // Letters and digits spread across the keyboard, so the painting
             // covers the screen rather than clumping in one place.
-            const codes = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('').map((c) => ['Key' + c, c.toLowerCase()])
+            const codes = '1234567890QWERTYUIOPASDFGHJKLZXCVBNM'.split('')
+              .map((c) => [(c < 'A' ? 'Digit' : 'Key') + c, c.toLowerCase()])
             const presses = Number(q.get('presses') || 0)
             for (let i = 0; i < presses; i++) {
               const [code, k] = codes[(i * 7) % codes.length]
