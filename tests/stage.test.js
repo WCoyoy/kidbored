@@ -1,5 +1,6 @@
 import { suite, test, assert } from './harness.js'
 import { Stage } from '../src/render/stage.js'
+import { resolveKey } from '../src/input/keys.js'
 
 const makeStage = () => new Stage(document.createElement('canvas'))
 const aliveCount = (s) => s.pool.filter((p) => p.alive).length
@@ -32,12 +33,11 @@ suite('stage — particle pool', () => {
 
   test('a reused slot does not inherit the previous particle\u2019s state', () => {
     const s = makeStage()
-    s.spawn({ x: 0, y: 0, shape: 'star', gravity: 500, text: 'Q', spin: 9 })
+    s.spawn({ x: 0, y: 0, shape: 'star', gravity: 500, spin: 9 })
     for (let i = 0; i < 1400; i++) s.spawn({ x: 1, y: 1 })
     const reused = s.pool[1]
     assert.equal(reused.shape, 'dot', 'stale shape')
     assert.equal(reused.gravity, 0, 'stale gravity')
-    assert.equal(reused.text, '', 'stale text')
     assert.equal(reused.spin, 0, 'stale spin')
   })
 })
@@ -77,34 +77,51 @@ suite('stage — physics step', () => {
   })
 })
 
-suite('stage — keep layer', () => {
-  test('survives a resize', () => {
-    const s = makeStage()
-    s.kctx.fillStyle = '#ffffff'
-    s.kctx.fillRect(2, 2, 40, 40)
-    s.resize()
-    const data = s.kctx.getImageData(0, 0, s.keep.width, s.keep.height).data
-    let painted = 0
-    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) painted++
-    assert.gt(painted, 0, 'the kid\u2019s drawing was lost on resize')
-  })
-
-  test('clearKeep wipes it', () => {
-    const s = makeStage()
-    s.kctx.fillStyle = '#ffffff'
-    s.kctx.fillRect(0, 0, 50, 50)
-    s.clearKeep()
-    const data = s.kctx.getImageData(0, 0, s.keep.width, s.keep.height).data
-    let painted = 0
-    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) painted++
-    assert.equal(painted, 0, 'keep layer was not cleared between sessions')
-  })
-
-  test('exports a PNG data URL with an opaque background', () => {
-    const s = makeStage()
-    const url = s.toPNG()
+suite('stage — the picture', () => {
+  test('exports a PNG data URL', () => {
+    const url = makeStage().toPNG()
     assert.match(url, /^data:image\/png;base64,/)
     assert.gt(url.length, 100, 'suspiciously small PNG')
+  })
+
+  test('live effects never get into it', () => {
+    const s = makeStage()
+    const before = s.toPNG()
+    for (let i = 0; i < 40; i++) s.spawn({ x: i * 9, y: 40, size: 30, maxLife: 5 })
+    s.step(0.01)
+    s.draw()
+    assert.ok(s.toPNG() === before, 'a particle was saved with the picture')
+  })
+
+  test('leaving fullscreen and coming back costs the picture nothing', () => {
+    // Pausing shrinks the window and resuming grows it.
+    const real = ['innerWidth', 'innerHeight'].map((k) => [k, Object.getOwnPropertyDescriptor(window, k)])
+    const size = (w, h) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: w })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: h })
+    }
+    try {
+      size(800, 500)
+      const s = makeStage()
+      for (const code of ['KeyA', 'KeyA', 'KeyA', 'KeyP', 'Space']) {
+        s.garden.press(resolveKey(new KeyboardEvent('keydown', { code, key: code.slice(-1) })))
+      }
+      s.garden.click(300, 200)
+      for (let i = 0; i < 30; i++) s.garden.trail(100 + i * 20, 120)
+      const before = s.toPNG()
+      const revision = s.revision
+      for (let i = 0; i < 3; i++) {
+        size(640, 300)
+        s.resize()
+        assert.ok(s.toPNG() !== before)
+        size(800, 500)
+        s.resize()
+      }
+      assert.ok(s.toPNG() === before, 'the picture came back different')
+      assert.equal(s.revision, revision, 'a resize counted as a new picture')
+    } finally {
+      for (const [k, d] of real) Object.defineProperty(window, k, d)
+    }
   })
 
   test('backing store honours devicePixelRatio but caps at 2', () => {
@@ -118,8 +135,8 @@ suite('stage — keep layer', () => {
 suite('stage — drawing', () => {
   test('renders every particle shape without throwing', () => {
     const s = makeStage()
-    for (const shape of ['dot', 'ring', 'star', 'text']) {
-      s.spawn({ x: 10, y: 10, shape, text: 'A', maxLife: 5 })
+    for (const shape of ['dot', 'ring', 'star']) {
+      s.spawn({ x: 10, y: 10, shape, maxLife: 5 })
     }
     s.draw()
     assert.ok(true)

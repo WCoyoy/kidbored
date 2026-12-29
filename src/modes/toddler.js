@@ -1,5 +1,4 @@
-import { hueForRow } from './mode.js'
-import { stampBloom, stampTrail } from './paint.js'
+import { pulse } from './mode.js'
 
 const PER_SCENE = 40
 
@@ -25,9 +24,7 @@ export class ToddlerMode {
 
   onKey(k) {
     const { stage, audio, music } = this.ctx
-    const x = k.x * stage.w
-    const y = k.y * stage.h
-    const hue = hueForRow(k.row, k.x)
+    const spot = stage.garden.press(k)
 
     this.presses++
     // The key IS the next note of the tune now, so there is no separate note
@@ -36,25 +33,22 @@ export class ToddlerMode {
 
     if (k.isSpace) {
       audio.thump()
-      this.burst(x, y, hue, 26, 300)
-      stampBloom(stage, x, y, hue, 120)
+      this.burst(spot.x, spot.y, spot.hue, 26, 300)
     } else {
-      stampBloom(stage, x, y, hue, 42 + Math.random() * 34)
-      this.burst(x, y, hue, 12, 180)
+      this.burst(spot.x, spot.y, spot.hue, 12, 180)
     }
-
-    stage.spawn({ x, y, shape: 'ring', size: 30, hue, maxLife: 0.7, light: 72 })
+    pulse(stage, spot)
 
     if (this.presses % PER_SCENE === 0) this.celebrate()
   }
 
-  onPointerMove(x, y, speed) {
+  onPointerMove(x, y) {
     const now = performance.now()
     if (now - this.lastTrail < 16) return
     this.lastTrail = now
 
     const hue = (x / this.ctx.stage.w) * 300 + 20
-    stampTrail(this.ctx.stage, x, y, hue, 16 + Math.min(speed * 0.06, 30))
+    this.ctx.stage.garden.trail(x, y)
     this.ctx.stage.spawn({
       x, y, hue, size: 5, maxLife: 0.5, light: 75,
       vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40,
@@ -62,11 +56,11 @@ export class ToddlerMode {
   }
 
   onPointerDown(x, y) {
-    const hue = (x / this.ctx.stage.w) * 300 + 20
     this.ctx.music.improvise(Math.round((1 - y / this.ctx.stage.h) * 17))
     this.presses++
-    stampBloom(this.ctx.stage, x, y, hue, 70)
-    this.burst(x, y, hue, 18, 240)
+    const spot = this.ctx.stage.garden.click(x, y)
+    this.burst(x, y, spot.hue, 18, 240)
+    pulse(this.ctx.stage, spot)
   }
 
   update(_dt, time) {

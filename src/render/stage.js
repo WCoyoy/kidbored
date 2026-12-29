@@ -1,8 +1,10 @@
+import { Garden } from '../garden/garden.js'
+
 const POOL_SIZE = 1400
 
 /**
- * Two canvases: `keep` accumulates everything the kid has made this session and
- * is never cleared, `el` is redrawn each frame (keep + live particles).
+ * Two canvases: `keep` is the picture, which the garden draws and never
+ * clears during a session; `el` is redrawn each frame (keep + live particles).
  *
  * Particles are pooled because mashing produces a torrent of them and we don't
  * want the GC pausing mid-session on a parent's five-year-old laptop.
@@ -20,7 +22,7 @@ export class Stage {
     this.el = el
     this.ctx = el.getContext('2d', { alpha: false })
     this.keep = document.createElement('canvas')
-    this.kctx = this.keep.getContext('2d')
+    this.garden = new Garden(this.keep)
 
     for (let i = 0; i < POOL_SIZE; i++) this.pool.push(blank())
 
@@ -33,28 +35,15 @@ export class Stage {
     const w = window.innerWidth
     const h = window.innerHeight
 
-    // Preserve what they've already drawn across a resize / monitor change.
-    const prev = document.createElement('canvas')
-    prev.width = this.keep.width
-    prev.height = this.keep.height
-    if (this.keep.width > 0) prev.getContext('2d').drawImage(this.keep, 0, 0)
-
     this.w = w
     this.h = h
     this.el.width = Math.floor(w * this.dpr)
     this.el.height = Math.floor(h * this.dpr)
-    this.keep.width = this.el.width
-    this.keep.height = this.el.height
-
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
-    this.kctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
 
-    if (prev.width > 0) {
-      this.kctx.save()
-      this.kctx.setTransform(1, 0, 0, 1, 0, 0)
-      this.kctx.drawImage(prev, 0, 0, prev.width, prev.height, 0, 0, this.keep.width, this.keep.height)
-      this.kctx.restore()
-    }
+    // The garden knows what was planted, so it draws the picture again at the
+    // new size. Scaling the old pixels squashed it whenever fullscreen ended.
+    this.garden.resize(w, h, this.dpr)
   }
 
   spawn(o) {
@@ -76,20 +65,31 @@ export class Stage {
     p.light = o.light ?? 60
     p.spin = o.spin ?? 0
     p.angle = o.angle ?? 0
-    p.text = o.text ?? ''
     p.shape = o.shape ?? 'dot'
     p.gravity = o.gravity ?? 0
     return p
   }
 
-  start(update) {
+  /**
+   * @param {(dt: number, time: number) => void} update   simulate: spawn, count, decide
+   * @param {(dt: number, time: number) => void} [overlay] draw on top of the finished frame
+   *
+   * The two phases exist because there was no way to draw anything that is
+   * not baked into `keep` or spawned as a particle. draw() opens by filling
+   * the whole canvas, so anything a caller painted during update() was wiped
+   * on the very next line -- which is why preschool's target letter and the
+   * mouse glow were never once visible in the app.
+   */
+  start(update, overlay = null) {
     const loop = (now) => {
       const dt = this.last ? Math.min((now - this.last) / 1000, 0.05) : 0.016
       this.last = now
 
       update(dt, now / 1000)
       this.step(dt)
+      this.garden.frame(now)
       this.draw()
+      if (overlay) overlay(dt, now / 1000)
 
       this.raf = requestAnimationFrame(loop)
     }
@@ -100,22 +100,23 @@ export class Stage {
     cancelAnimationFrame(this.raf)
   }
 
-  clearKeep() {
-    this.kctx.save()
-    this.kctx.setTransform(1, 0, 0, 1, 0, 0)
-    this.kctx.clearRect(0, 0, this.keep.width, this.keep.height)
-    this.kctx.restore()
+  /** Which version of the picture this is. */
+  get revision() {
+    return this.garden.revision
   }
 
-  toPNG() {
+  /** A copy of just the art: no prompt, cursor or live effects. */
+  picture() {
+    this.garden.flush()
     const out = document.createElement('canvas')
     out.width = this.keep.width
     out.height = this.keep.height
-    const c = out.getContext('2d')
-    c.fillStyle = '#0d1017'
-    c.fillRect(0, 0, out.width, out.height)
-    c.drawImage(this.keep, 0, 0)
-    return out.toDataURL('image/png')
+    out.getContext('2d').drawImage(this.keep, 0, 0)
+    return out
+  }
+
+  toPNG() {
+    return this.picture().toDataURL('image/png')
   }
 
   step(dt) {
@@ -137,9 +138,6 @@ export class Stage {
 
   draw() {
     const ctx = this.ctx
-    ctx.fillStyle = '#0d1017'
-    ctx.fillRect(0, 0, this.w, this.h)
-
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(this.keep, 0, 0)
@@ -152,20 +150,6 @@ export class Stage {
       const t = p.life / p.maxLife
       ctx.globalAlpha = Math.min(1, t * 1.4)
       const color = `hsl(${p.hue} ${p.sat}% ${p.light}%)`
-
-      if (p.shape === 'text') {
-        ctx.save()
-        ctx.translate(p.x, p.y)
-        ctx.rotate(p.angle)
-        ctx.scale(2 - t, 2 - t)
-        ctx.fillStyle = color
-        ctx.font = `800 ${p.size}px ui-rounded, system-ui, sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(p.text, 0, 0)
-        ctx.restore()
-        continue
-      }
 
       if (p.shape === 'ring') {
         ctx.beginPath()
@@ -210,6 +194,6 @@ function drawStar(ctx, x, y, r, angle, color) {
 function blank() {
   return {
     alive: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 8,
-    hue: 40, sat: 85, light: 60, spin: 0, angle: 0, text: '', shape: 'dot', gravity: 0,
+    hue: 40, sat: 85, light: 60, spin: 0, angle: 0, shape: 'dot', gravity: 0,
   }
 }

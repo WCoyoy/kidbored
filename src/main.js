@@ -7,18 +7,23 @@ import { greensleeves } from './music/songs/greensleeves.js'
 import { resolveKey } from './input/keys.js'
 import { ToddlerMode } from './modes/toddler.js'
 import { PreschoolMode } from './modes/preschool.js'
-import { engage, release, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
-import { holdToConfirm } from './shell/hold.js'
+import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
 import { parseMinutes, MAX_MINUTES } from './shell/duration.js'
 import { wirePause } from './shell/pause.js'
+import { holdToConfirm } from './shell/hold.js'
+import { drawSetup } from './garden/setup.js'
 
 const $ = (sel) => document.querySelector(sel)
 
 const stageEl = $('#stage')
 const startScreen = $('#start')
-const doneScreen = $('#done')
-const pauseScreen = $('#pause')
+const reviewScreen = $('#review')
+const saveButton = $('#save')
 const hint = $('#hint')
+const pauseButton = $('#pause')
+const promptCard = $('#prompt')
+const promptLabel = $('#prompt-label')
+const promptLetter = $('#prompt-letter')
 const customInput = $('#custom-min')
 const customNote = $('#custom-note')
 
@@ -43,6 +48,15 @@ const cursor = { x: 0, y: 0, speed: 0 }
 /* ---------------------------------------------------------- start screen */
 
 $('#lock-note').textContent = supportNote()
+$('#tips').addEventListener('click', () => $('#help').showModal())
+
+/** Redraw the scene behind the controls. Hidden, it waits until it is shown. */
+function paintSetup() {
+  if (startScreen.hidden) return
+  drawSetup($('#setup-garden'), innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2))
+}
+paintSetup()
+window.addEventListener('resize', paintSetup)
 
 wireChoices('#age-choices', (btn) => {
   age = btn.dataset.age
@@ -59,6 +73,7 @@ customInput.addEventListener('input', () => {
   if (raw.trim() === '') {
     const active = $('#timer-choices').querySelector('.choice[aria-pressed="true"]')
     limitMinutes = active ? Number(active.dataset.min) : 10
+    if (!active) $('[data-min="10"]').setAttribute('aria-pressed', 'true')
     setCustomNote('')
     return
   }
@@ -141,7 +156,7 @@ async function begin() {
   const ctx = { stage, audio, music }
   mode = age === 'toddler' ? new ToddlerMode(ctx) : new PreschoolMode(ctx)
 
-  stage.clearKeep()
+  stage.garden.reset({ letters: mode.letters })
   cursor.x = stage.w / 2
   cursor.y = stage.h / 2
 
@@ -162,18 +177,17 @@ async function begin() {
 
 function finish() {
   phase = 'done'
+  releasePointer()
   if (music) music.stop()
   hint.hidden = true
   const played = laps > 0 ? ` \u00b7 played Greensleeves ${laps}\u00d7` : ''
-  $('#done-stats').textContent = (mode ? mode.summary() : '') + played
-  doneScreen.hidden = false
+  showReview('All done!', (mode ? mode.summary() : '') + played, true)
   document.body.classList.add('idle')
 }
 
 function hideScreens() {
   startScreen.hidden = true
-  doneScreen.hidden = true
-  pauseScreen.hidden = true
+  reviewScreen.hidden = true
 }
 
 async function exitToStart() {
@@ -181,6 +195,7 @@ async function exitToStart() {
   phase = 'idle'
   hideScreens()
   startScreen.hidden = false
+  paintSetup()
   document.body.classList.add('idle')
   if (audio) {
     // Rebuild on next start so the faded-out master gain resets cleanly.
@@ -191,12 +206,55 @@ async function exitToStart() {
   }
 }
 
-holdToConfirm($('#unlock'), 2, () => void exitToStart())
+/* -------------------------------------------- the picture and its controls */
 
-$('#save').addEventListener('click', () => {
+/** Which version of the picture was last saved. */
+let savedRevision = -1
+
+function showReview(title, note, finished = false) {
+  $('#review-title').textContent = title
+  $('#review-note').textContent = note
+  $('#review-warning').textContent = finished
+    ? 'Hold for 2 seconds to leave this picture.'
+    : 'Both of these clear the picture. Hold for 2 seconds.'
+  reviewScreen.classList.toggle('finished', finished)
+  reviewScreen.querySelector('[data-action="continue"]').hidden = finished
+  reviewScreen.querySelector('[data-action="restart"]').hidden = finished
+  $('#picture').replaceChildren(stage.picture())
+  updateSave()
+  reviewScreen.hidden = false
+  reviewScreen.scrollTop = 0
+  $('#review-title').focus({ preventScroll: true })
+}
+
+function timeLeft() {
+  if (limitMinutes <= 0) return 'No time limit'
+  const seconds = Math.max(0, Math.ceil(remaining))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} left`
+}
+
+/**
+ * One download per version of the picture. Save is a single tap on a screen a
+ * child may still be mashing, and without this they fill the Downloads folder.
+ */
+function updateSave() {
+  const sent = savedRevision === stage.revision
+  saveButton.disabled = sent
+  // Not "Saved": all we can know is that the browser was asked.
+  saveButton.querySelector('span').textContent = sent ? 'Download started' : 'Save picture'
+}
+
+saveButton.addEventListener('click', () => {
+  if (savedRevision === stage.revision) return
+  savedRevision = stage.revision
+  updateSave()
+  const now = new Date()
+  const local = new Date(now - now.getTimezoneOffset() * 60000)
   const a = document.createElement('a')
-  a.href = stage.toPNG()
-  a.download = `kidbored-${new Date().toISOString().slice(0, 10)}.png`
+  // The picture on the screen, not a new one: the window may have changed
+  // shape since it was framed.
+  a.href = $('#picture canvas').toDataURL('image/png')
+  a.download = `kidbored-${local.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`
   a.click()
 })
 
@@ -209,12 +267,13 @@ onFullscreenExit(() => {
 
 function pause() {
   phase = 'paused'
+  releasePointer()
   // silence(), not just stop(): the organ is a held sound with no update loop
   // behind a pause screen, so stopping the scheduler alone would leave it
   // droning under the overlay.
   if (music) music.silence()
   hint.hidden = true
-  pauseScreen.hidden = false
+  showReview('Paused', timeLeft())
   document.body.classList.add('idle')
 }
 
@@ -222,17 +281,47 @@ async function resume() {
   if (phase !== 'paused') return
   await engage(document.documentElement)
   if (music) music.start()
-  pauseScreen.hidden = true
+  reviewScreen.hidden = true
   hint.hidden = false
   document.body.classList.remove('idle')
   phase = 'playing'
 }
 
-wirePause(pauseScreen, {
+wirePause(reviewScreen, {
   onContinue: () => void resume(),
   onRestart: () => void begin(),
   onMenu: () => void exitToStart(),
 })
+
+// Under pointer lock a mouse can never reach a button, so there it would only
+// be in the way. A finger always can, and so can a mouse the browser would not
+// lock. A hold, because the child can reach it too.
+const touchscreen = matchMedia('(any-pointer: coarse)')
+holdToConfirm(pauseButton, 2, () => {
+  if (phase === 'playing') pause()
+})
+
+function showPauseButton() {
+  const hidden = phase !== 'playing' || (Boolean(document.pointerLockElement) && !touchscreen.matches)
+  if (pauseButton.hidden !== hidden) pauseButton.hidden = hidden
+}
+
+/* ---------------------------------------------------------------- prompt */
+
+let promptShown = ''
+
+/** Mirror the mode's prompt into the page, touching it only on a change. */
+function showPrompt() {
+  const prompt = (phase === 'playing' && mode && mode.prompt) || null
+  const key = prompt ? `${prompt.letter}${prompt.found}` : ''
+  if (key === promptShown) return
+  promptShown = key
+  promptCard.hidden = !prompt
+  if (!prompt) return
+  promptCard.classList.toggle('found', prompt.found)
+  promptLabel.textContent = prompt.found ? 'Yes!' : 'Find'
+  promptLetter.textContent = prompt.letter
+}
 
 /* ----------------------------------------------------------------- input */
 
@@ -252,10 +341,12 @@ window.addEventListener(
   { capture: true },
 )
 
-window.addEventListener('pointermove', (e) => {
-  if (phase !== 'playing') return
+/** Holding the pause button is not playing. */
+const isPlay = (e) => phase === 'playing' && !e.composedPath().includes(pauseButton)
 
-  if (document.pointerLockElement) {
+/** Under pointer lock a mouse only reports how far it moved; a finger is where it is. */
+function moveCursor(e) {
+  if (document.pointerLockElement && e.pointerType !== 'touch') {
     cursor.x += e.movementX
     cursor.y += e.movementY
   } else {
@@ -264,14 +355,21 @@ window.addEventListener('pointermove', (e) => {
   }
   cursor.x = Math.max(0, Math.min(stage.w, cursor.x))
   cursor.y = Math.max(0, Math.min(stage.h, cursor.y))
+}
+
+window.addEventListener('pointermove', (e) => {
+  if (!isPlay(e)) return
+  moveCursor(e)
   cursor.speed = Math.hypot(e.movementX || 0, e.movementY || 0) * 60
 
   if (mode) mode.onPointerMove(cursor.x, cursor.y, cursor.speed)
 })
 
 window.addEventListener('pointerdown', (e) => {
-  if (phase !== 'playing') return
+  if (!isPlay(e)) return
   e.preventDefault()
+  // A finger lands without moving there first.
+  moveCursor(e)
   if (mode) mode.onPointerDown(cursor.x, cursor.y)
 })
 
@@ -283,11 +381,12 @@ window.addEventListener('dragstart', (e) => e.preventDefault())
 /* ------------------------------------------------------------- main loop */
 
 stage.start((dt, time) => {
+  showPrompt()
+  showPauseButton()
   if (phase !== 'playing') return
 
   if (mode) mode.update(dt, time)
   if (music) music.update()
-  drawCursor(time)
 
   if (limitMinutes <= 0) return
   remaining -= dt
@@ -302,6 +401,11 @@ stage.start((dt, time) => {
     }
   }
   if (remaining <= 0) finish()
+}, (_dt, time) => {
+  // On top of the finished frame. Anything drawn during update() is erased by
+  // the stage's own clear on the very next line.
+  if (phase !== 'playing') return
+  drawCursor(time)
 })
 
 function drawCursor(time) {

@@ -48,14 +48,27 @@ export async function engage(el) {
   return state
 }
 
-export async function release() {
+/**
+ * Give the mouse back without leaving fullscreen, and stop asking for it.
+ *
+ * Under pointer lock every click goes to the locked element, so a screen with
+ * buttons on it is unusable until this runs. Dropping the lock alone is not
+ * enough: keepPointerLocked() would see it go and take it back 1.4s later,
+ * partway through a parent's two-second hold.
+ */
+export function releasePointer() {
   wantPointer = false
+  window.clearTimeout(pointerRetry)
+  if (document.pointerLockElement) document.exitPointerLock()
+}
+
+export async function release() {
+  releasePointer()
   try {
     if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock()
   } catch {
     /* ignore */
   }
-  if (document.pointerLockElement) document.exitPointerLock()
   if (document.fullscreenElement) {
     try {
       await document.exitFullscreen()
@@ -71,7 +84,7 @@ async function lockPointer(el) {
     // promise here, older engines return undefined.
     const r = el.requestPointerLock({ unadjustedMovement: true })
     if (r && typeof r.then === 'function') await r
-    return true
+    return keepIfWanted()
   } catch {
     // Not every engine takes the options form, so retry bare. This has to be
     // awaited as well: a bare requestPointerLock() also returns a promise in
@@ -82,11 +95,17 @@ async function lockPointer(el) {
     try {
       const r = el.requestPointerLock()
       if (r && typeof r.then === 'function') await r
-      return true
+      return keepIfWanted()
     } catch {
       return false
     }
   }
+}
+
+/** Play can stop while a request is in flight; a late grant is handed back. */
+function keepIfWanted() {
+  if (!wantPointer) releasePointer()
+  return wantPointer
 }
 
 /**

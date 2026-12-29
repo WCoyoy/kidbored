@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <title>KidBored</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
@@ -12,112 +12,120 @@
 
     <!-- Parent start screen. Also supplies the user gesture AudioContext needs. -->
     <section id="start" class="screen">
-      <div class="panel">
-        <h1 class="logo">kid<span>bored</span></h1>
-        <p class="tagline">Let them mash. It builds something.</p>
+      <canvas id="setup-garden" aria-hidden="true"></canvas>
+      <div class="setup">
+        <header>
+          <h1><img src="./src/wordmark.svg" alt="kidbored"></h1>
+          <p class="tagline">Turn keyboard taps into art and music.</p>
+          <img class="duet" src="./src/duet.svg" alt="">
+        </header>
+        <div class="settings">
+        <div class="panel">
+          <fieldset class="group">
+            <legend>Who's playing?</legend>
+            <div class="choices" id="age-choices">
+              <button class="choice" data-age="toddler" aria-pressed="true">
+                <img src="./src/bear.svg" alt="">
+                <strong>Grow flowers</strong><span>Toddler · 1–3 yrs</span>
+              </button>
+              <button class="choice" data-age="preschool" aria-pressed="false">
+                <img src="./src/bunny.svg" alt="">
+                <strong>Find letters</strong><span>Preschool · 4–5 yrs</span>
+              </button>
+            </div>
+          </fieldset>
 
-        <fieldset class="group">
-          <legend>Who's playing?</legend>
-          <div class="choices" id="age-choices">
-            <button class="choice" data-age="toddler" aria-pressed="true">
-              <strong>Toddler</strong><span>1&ndash;3 &middot; colors &amp; cause-effect</span>
-            </button>
-            <button class="choice" data-age="preschool" aria-pressed="false">
-              <strong>Preschool</strong><span>4&ndash;5 &middot; letters &amp; targets</span>
-            </button>
-          </div>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend>Play for</legend>
-          <div class="choices small" id="timer-choices">
-            <button class="choice" data-min="0" aria-pressed="false">No limit</button>
-            <button class="choice" data-min="5" aria-pressed="false">5 min</button>
-            <button class="choice" data-min="10" aria-pressed="true">10 min</button>
-            <button class="choice" data-min="20" aria-pressed="false">20 min</button>
-          </div>
-          <div class="custom-time">
-            <label for="custom-min">or set your own</label>
-            <input
-              id="custom-min"
-              type="number"
-              min="1"
-              max="120"
-              step="1"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="min"
-            />
+          <fieldset class="group">
+            <legend>Play time</legend>
+            <div class="choices" id="timer-choices">
+              <button class="choice" data-min="5" aria-pressed="false">5 min</button>
+              <button class="choice" data-min="10" aria-pressed="true">10 min</button>
+              <button class="choice" data-min="20" aria-pressed="false">20 min</button>
+              <button class="choice" data-min="0" aria-pressed="false">No limit</button>
+              <input id="custom-min" type="number" min="1" max="120" step="1" inputmode="numeric"
+                autocomplete="off" placeholder="Custom" aria-label="Custom time in minutes" aria-describedby="custom-note">
+            </div>
             <span class="custom-note" id="custom-note" role="status"></span>
-          </div>
-        </fieldset>
+          </fieldset>
 
-        <fieldset class="group">
-          <legend>Music</legend>
-          <div class="choices" id="music-choices">
-            <button class="choice" data-music="song" aria-pressed="true">
-              <strong>A song</strong><span>Greensleeves, with an organ that grows as they play</span>
-            </button>
-            <button class="choice" data-music="groove" aria-pressed="false">
-              <strong>The groove</strong><span>The original loop and band, with a bell for every key</span>
-            </button>
-            <button class="choice" data-music="off" aria-pressed="false">
-              <strong>Quiet</strong><span>No music &mdash; painting, cheers and letters only</span>
-            </button>
-          </div>
-        </fieldset>
-
-        <button id="go" class="go">Start</button>
-        <p class="fineprint" id="lock-note"></p>
-      </div>
-    </section>
-
-    <!-- Shown while playing: fades out, parent-only affordances -->
-    <div id="hint" class="hint" hidden>Hold <kbd>Esc</kbd> to exit</div>
-
-    <!-- Esc / fullscreen exit lands here. Continue is a plain click; anything
-         that would destroy the picture is gated behind a hold. -->
-    <section id="pause" class="screen" hidden>
-      <div class="panel center">
-        <h2 class="done-title">Paused</h2>
-        <p class="tagline">Their picture is safe.</p>
-
-        <button class="go" data-action="continue">Keep playing</button>
-
-        <div class="pause-actions">
-          <button class="hold small" data-action="restart">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle class="track" cx="50" cy="50" r="44"></circle>
-              <circle class="fill" cx="50" cy="50" r="44"></circle>
-            </svg>
-            <span>Hold to start over</span>
-          </button>
-          <button class="hold small" data-action="menu">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle class="track" cx="50" cy="50" r="44"></circle>
-              <circle class="fill" cx="50" cy="50" r="44"></circle>
-            </svg>
-            <span>Hold for the menu</span>
-          </button>
+          <fieldset class="group">
+            <legend>Music</legend>
+            <div class="choices" id="music-choices">
+              <button class="choice" data-music="song" aria-pressed="true">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="#ff8ca8">
+                  <path d="M14 33V11l25-6v23h-3V15l-19 5v13Z"/>
+                  <ellipse cx="10" cy="35" rx="7" ry="6"/><ellipse cx="32" cy="30" rx="7" ry="6"/>
+                </svg>
+                <strong>A song</strong><span>Greensleeves</span>
+              </button>
+              <button class="choice" data-music="groove" aria-pressed="false">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="#65d7bf">
+                  <path d="M6 20v15c0 11 36 11 36 0V20Z"/>
+                  <path d="m7 24 7 15 10-12 10 12 7-15" fill="#ffcc59"/>
+                  <ellipse cx="24" cy="20" rx="18" ry="7" fill="#fff6db"/>
+                  <path d="M6 4l13 14M43 4 29 19" stroke-width="3.5"/>
+                </svg>
+                <strong>Groove</strong><span>Band &amp; bells</span>
+              </button>
+              <button class="choice" data-music="off" aria-pressed="false">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="#9ccaff">
+                  <path d="M6 17h8L26 7v34L14 31H6Q4 31 4 29V19Q4 17 6 17Z"/>
+                  <path d="m34 19 10 10m0-10L34 29" stroke-width="3.5"/>
+                </svg>
+                <strong>Quiet</strong><span>No music</span>
+              </button>
+            </div>
+          </fieldset>
+          <button id="go" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4Q4 0 8 2L21 10Q24 12 21 14L8 22Q4 24 4 20Z"/></svg>Start playing</button>
         </div>
-
-        <p class="fineprint">Starting over clears the picture, so both buttons need a two second hold.</p>
+        <button id="tips" class="tips" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></svg>Keyboard &amp; exit tips <span aria-hidden="true">›</span></button>
+        </div>
       </div>
     </section>
 
-    <!-- End-of-timer screen, gated behind a press-and-hold so a kid can't dismiss it -->
-    <section id="done" class="screen" hidden>
-      <div class="panel center">
-        <h2 class="done-title">All done!</h2>
-        <p class="tagline" id="done-stats"></p>
-        <button id="unlock" class="hold">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="track" cx="50" cy="50" r="44" />
-            <circle class="fill" cx="50" cy="50" r="44" />
-          </svg>
-          <span>Hold to unlock</span>
-        </button>
-        <button id="save" class="ghost">Save their picture</button>
+    <dialog id="help" class="panel help" aria-labelledby="help-title">
+      <h2 id="help-title">Keyboard &amp; exit tips</h2>
+      <p>Each key grows its own flower. The warmest glow shows where they play most, and Space adds stars.</p>
+      <p>In Find letters, look for the letter beside the bunny. There are no wrong keys.</p>
+      <p>To pause, hold <kbd>Esc</kbd>. If a pause button shows in the corner, holding that for two seconds works too. You can save the picture there.</p>
+      <p class="fineprint" id="lock-note"></p>
+      <form method="dialog"><button class="go">Got it</button></form>
+    </dialog>
+
+    <!-- Preschool's letter to find. In the page rather than on the canvas, so
+         nothing can paint over it and it never ends up in the saved picture. -->
+    <div id="prompt" class="prompt" role="status" hidden>
+      <img src="./src/bunny.svg" alt="" />
+      <span id="prompt-label">Find</span>
+      <strong id="prompt-letter"></strong>
+    </div>
+
+    <!-- Shown while playing. The hint fades; the button is only there when it
+         can be reached: on a touchscreen, or when the pointer is not locked. -->
+    <div class="escape">
+      <div id="hint" class="hint" hidden>Hold <kbd>Esc</kbd> to pause</div>
+      <button id="pause" class="hold" aria-label="Hold for two seconds to pause" title="Hold to pause" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><rect x="4" y="3" width="4.5" height="14" rx="2"/><rect x="11.5" y="3" width="4.5" height="14" rx="2"/></svg>
+      </button>
+    </div>
+
+    <!-- Pausing (Esc / fullscreen exit) and the timer running out both land here,
+         on the picture itself. Keep playing and Save are plain clicks; anything
+         that would destroy the picture is gated behind a hold. -->
+    <section id="review" class="screen review" aria-labelledby="review-title" hidden>
+      <div id="picture" class="picture" role="img" aria-label="Their picture"></div>
+      <div class="panel tray">
+        <h2 id="review-title" class="done-title" tabindex="-1">Paused</h2>
+        <p id="review-note" class="tagline"></p>
+        <button class="go" data-action="continue"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4Q4 0 8 2L21 10Q24 12 21 14L8 22Q4 24 4 20Z"/></svg>Keep playing</button>
+        <button id="save" class="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg><span aria-live="polite">Save picture</span></button>
+        <div class="leaving">
+          <p id="review-warning"></p>
+          <div class="leaving-actions">
+            <button class="hold" data-action="restart" aria-describedby="review-warning"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Start over</button>
+            <button class="hold" data-action="menu" aria-describedby="review-warning"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 11 12 3l9 8v9H15v-6H9v6H3Z"/></svg>Back to menu</button>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -22,8 +22,15 @@ export function wirePause(root, { onContinue, onRestart, onMenu, holdSeconds = 2
 
   // The dimmed backdrop resumes too, but only the backdrop itself — a click
   // that landed on the panel must not fall through and dismiss the screen.
+  // Nor must one that began there: pressing a button and letting go outside it
+  // is how a parent cancels a hold, and the browser reports that as a click on
+  // whatever contains both ends, which is this backdrop.
+  let pressedOn = null
+  root.addEventListener('pointerdown', (e) => { pressedOn = e.target })
   root.addEventListener('click', (e) => {
-    if (e.target === root) onContinue()
+    const from = pressedOn ?? e.target
+    pressedOn = null
+    if (e.target === root && from === root) onContinue()
   })
 
   holdToConfirm(restart, holdSeconds, onRestart)

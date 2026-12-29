@@ -1,40 +1,27 @@
 import { suite, test, assert, spy } from './harness.js'
 import { Stage } from '../src/render/stage.js'
 import { ToddlerMode } from '../src/modes/toddler.js'
-import { PreschoolMode } from '../src/modes/preschool.js'
-import { hueForRow } from '../src/modes/mode.js'
+import { PreschoolMode, belowPrompt } from '../src/modes/preschool.js'
 import { resolveKey, LETTER_KEYS } from '../src/input/keys.js'
 
 /**
- * Real Stage (so the canvas calls in paint.js are genuinely exercised), fake
+ * Real Stage (so the garden is genuinely exercised), fake
  * audio and music (so we can assert on what the kid hears).
  */
 function harnessFor(Mode) {
   const audio = { playNote: spy(), thump: spy(), fanfare: spy(), speak: spy(), fadeOut: spy() }
   const music = { press: spy(), improvise: spy() }
   const stage = new Stage(document.createElement('canvas'))
-  return { mode: new Mode({ stage, audio, music }), audio, music, stage }
+  const mode = new Mode({ stage, audio, music })
+  stage.garden.reset({ letters: mode.letters })
+  return { mode, audio, music, stage }
 }
 
 const key = (code) => resolveKey(new KeyboardEvent('keydown', { code, key: code.slice(-1) }))
 const SPACE = resolveKey(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }))
+/** Let a found letter's moment pass, so the next one is offered. */
+const nextTarget = (mode) => mode.update(0.8, performance.now() / 1000)
 const letter = (ch) => LETTER_KEYS.find((k) => k.char === ch)
-
-suite('mode — shared helpers', () => {
-  test('each keyboard row gets its own colour family', () => {
-    const hues = [0, 1, 2, 3].map((r) => hueForRow(r, 0.5))
-    assert.equal(new Set(hues).size, 4, 'rows share a hue')
-  })
-
-  test('hue shifts across a row but stays near its family', () => {
-    assert.lt(hueForRow(0, 0), hueForRow(0, 1), 'no horizontal variation')
-    assert.lt(Math.abs(hueForRow(0, 1) - hueForRow(0, 0)), 60, 'rows bleed into each other')
-  })
-
-  test('an out-of-range row falls back instead of producing NaN', () => {
-    assert.ok(Number.isFinite(hueForRow(99, 0.5)))
-  })
-})
 
 suite('toddler mode', () => {
   test('a keypress advances the music', () => {
@@ -137,6 +124,7 @@ suite('preschool mode', () => {
     for (let i = 0; i < 300; i++) {
       const was = mode.target
       mode.onKey(letter(was))
+      nextTarget(mode)
       assert.ok(mode.target !== was, `repeated ${was} after a correct answer`)
     }
   })
@@ -192,14 +180,50 @@ suite('preschool mode', () => {
 
   test('progress tracks letters found', () => {
     const { mode } = harnessFor(PreschoolMode)
-    for (let i = 0; i < 5; i++) mode.onKey(letter(mode.target))
+    for (let i = 0; i < 5; i++) {
+      mode.onKey(letter(mode.target))
+      nextTarget(mode)
+    }
     assert.close(mode.progress, 0.5, 1e-9)
   })
 
-  test('drawing the prompt each frame does not throw', () => {
+  test('a found letter stays up, marked found, for about 0.7 seconds', () => {
     const { mode } = harnessFor(PreschoolMode)
-    for (let i = 0; i < 30; i++) mode.update(0.016, i * 0.016)
-    assert.ok(true)
+    const target = mode.target
+    assert.deepEqual(mode.prompt, { letter: target, found: false })
+    mode.onKey(letter(target))
+    for (let i = 0; i < 6; i++) mode.update(0.1, i * 0.1)
+    assert.deepEqual(mode.prompt, { letter: target, found: true }, 'it was whisked away')
+    for (let i = 6; i < 9; i++) mode.update(0.1, i * 0.1)
+    assert.notOk(mode.prompt.found, 'the next letter was never offered')
+    assert.ok(mode.prompt.letter !== target, 'the same letter came straight back')
+  })
+
+  test('mashing the letter just found counts it once', () => {
+    const { mode, audio } = harnessFor(PreschoolMode)
+    const found = letter(mode.target)
+    for (let i = 0; i < 8; i++) mode.onKey(found)
+    assert.equal(mode.hits, 1)
+    assert.equal(audio.fanfare.count(), 1)
+  })
+
+  test('reduced motion keeps the found key but throws no confetti', () => {
+    const real = window.matchMedia
+    const stars = (reduce) => {
+      window.matchMedia = () => ({ matches: reduce })
+      const { mode, stage } = harnessFor(PreschoolMode)
+      stage.spawn = spy()
+      mode.onKey(letter(mode.target))
+      for (let i = 0; i < 40; i++) mode.update(0.01, performance.now() / 1000)
+      assert.ok(mode.prompt.found)
+      return stage.spawn.calls.filter(([p]) => p.shape === 'star').length
+    }
+    try {
+      assert.gt(stars(false), 20, 'no confetti to begin with, so this proves nothing')
+      assert.equal(stars(true), 0)
+    } finally {
+      window.matchMedia = real
+    }
   })
 
   test('re-prompts out loud when the kid stalls', () => {
@@ -214,6 +238,28 @@ suite('preschool mode', () => {
   test('summary reports real counts', () => {
     const { mode } = harnessFor(PreschoolMode)
     mode.onKey(letter(mode.target))
-    assert.match(mode.summary(), /1 letters found/)
+    assert.match(mode.summary(), /1 letter found · 1 press$/)
+  })
+})
+
+suite('preschool mode — room for the prompt', () => {
+  test('no key paints in the top fifth, digits and stray keys included', () => {
+    const { mode, stage } = harnessFor(PreschoolMode)
+    const spawn = spy()
+    stage.spawn = spawn
+    const codes = ['Digit1', 'Digit5', 'Digit0', 'KeyQ', 'KeyM', 'Comma',
+      'Backquote', 'Minus', 'Equal', 'Enter', 'Slash', 'ArrowUp', 'F1', 'F5', 'F12', 'Tab']
+    for (const code of codes) {
+      spawn.calls.length = 0
+      mode.onKey(key(code))
+      assert.gt(spawn.calls[0][0].y, stage.h * 0.2, `${code} landed on the prompt`)
+    }
+  })
+
+  test('the rows move down without changing order or crowding Space', () => {
+    const ys = ['Digit1', 'KeyQ', 'KeyA', 'KeyZ'].map((c) => belowPrompt(key(c).y))
+    for (let i = 1; i < ys.length; i++) assert.gt(ys[i], ys[i - 1] + 0.1, `row ${i}`)
+    assert.close(ys[3], key('KeyZ').y, 1e-9, 'the bottom row moved')
+    assert.equal(belowPrompt(SPACE.y), SPACE.y, 'Space moved')
   })
 })
