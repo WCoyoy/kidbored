@@ -1,5 +1,5 @@
 import { suite, test, assert, spy, delay } from './harness.js'
-import { engage, release, keepPointerLocked, onFullscreenExit, supportNote } from '../src/shell/lock.js'
+import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, supportNote } from '../src/shell/lock.js'
 import { holdToConfirm } from '../src/shell/hold.js'
 import { wirePause } from '../src/shell/pause.js'
 
@@ -309,5 +309,36 @@ suite('lock — pointer lock refusals stay quiet', () => {
     const state = await engage(elementThatRefuses(() => undefined))
     assert.ok(state.pointer, 'an older engine with no promise was treated as a failure')
     await release()
+  })
+})
+
+suite('lock — giving the pointer back', () => {
+  test('a lock granted after play has stopped is handed straight back', async () => {
+    let grant
+    let exits = 0
+    let held = null
+    const el = {
+      requestFullscreen: () => Promise.reject(new Error('no')),
+      requestPointerLock: () => new Promise((resolve) => {
+        grant = () => { held = el; resolve() }
+      }),
+    }
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => held })
+    document.exitPointerLock = () => { exits++; held = null }
+    try {
+      const engaging = engage(el)
+      await delay(60)
+      assert.ok(grant, 'engage never asked for the pointer')
+      releasePointer()
+      assert.equal(exits, 0, 'nothing was held yet')
+      grant()
+      const state = await engaging
+      assert.equal(exits, 1, 'a late grant left the pointer locked')
+      assert.notOk(state.pointer, 'claimed a lock it had given back')
+    } finally {
+      delete document.pointerLockElement
+      delete document.exitPointerLock
+      await release()
+    }
   })
 })

@@ -7,7 +7,7 @@ import { greensleeves } from './music/songs/greensleeves.js'
 import { resolveKey } from './input/keys.js'
 import { ToddlerMode } from './modes/toddler.js'
 import { PreschoolMode } from './modes/preschool.js'
-import { engage, release, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
+import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
 import { holdToConfirm } from './shell/hold.js'
 import { parseMinutes, MAX_MINUTES } from './shell/duration.js'
 import { wirePause } from './shell/pause.js'
@@ -163,6 +163,7 @@ async function begin() {
 
 function finish() {
   phase = 'done'
+  releasePointer()
   if (music) music.stop()
   hint.hidden = true
   const played = laps > 0 ? ` \u00b7 played Greensleeves ${laps}\u00d7` : ''
@@ -210,6 +211,7 @@ onFullscreenExit(() => {
 
 function pause() {
   phase = 'paused'
+  releasePointer()
   // silence(), not just stop(): the organ is a held sound with no update loop
   // behind a pause screen, so stopping the scheduler alone would leave it
   // droning under the overlay.
