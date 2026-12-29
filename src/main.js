@@ -144,7 +144,7 @@ async function begin() {
   const ctx = { stage, audio, music }
   mode = age === 'toddler' ? new ToddlerMode(ctx) : new PreschoolMode(ctx)
 
-  stage.clearKeep()
+  stage.garden.reset({ letters: mode.letters })
   cursor.x = stage.w / 2
   cursor.y = stage.h / 2
 
@@ -238,7 +238,9 @@ saveButton.addEventListener('click', () => {
   const now = new Date()
   const local = new Date(now - now.getTimezoneOffset() * 60000)
   const a = document.createElement('a')
-  a.href = stage.toPNG()
+  // The picture on the screen, not a new one: the window may have changed
+  // shape since it was framed.
+  a.href = $('#picture canvas').toDataURL('image/png')
   a.download = `kidbored-${local.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`
   a.click()
 })

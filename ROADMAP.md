@@ -18,8 +18,8 @@ choice" is three orthogonal axes in one bag:
 | **Mode** | The interaction | free play, find-the-target, spell-a-word, multiple choice |
 
 Treated as one list this becomes a combinatorial mess. Split, most of the
-wishlist is nearly free: `paint.js` already isolates stamping, so a brush is a
-module with a common signature, and modes already plug in via `mode.js`.
+wishlist is nearly free: `src/garden/` already keeps what was planted apart from
+how it is drawn, and modes already plug in via `mode.js`.
 
 **Emoji caveat:** the look depends on `globalCompositeOperation = 'lighter'`.
 Emoji are opaque, multicolor, font-dependent glyphs — under additive blending
@@ -324,6 +324,30 @@ in Chromium it returns a promise too, so a refusal became an unhandled
 rejection on the page. Pointer lock is refused for ordinary reasons — no
 gesture yet, the cooldown after Esc — none of which should put an error on a
 parent's console.
+
+### The picture is a garden (2026-12-29)
+
+Soft blobs piled up until a long session was a white smear, and every session
+ended up looking alike. Now each key has one flower that grows. The full
+discussion is in `design/notes/002` and `004`; what was settled:
+
+- **Repeats go into the glow, not the size.** Flowers stop growing before they
+  crowd each other, so a heat map behind them shows where this child plays.
+- **An old favourite cools to pink and stops there.** Gold means "now".
+- **A remembered share is measured against at least 20 presses.** Otherwise
+  twenty taps at the start glowed as strongly all session as sixty at the end.
+- **The glow may trail a tap by 160 ms; the flower and ring may not.**
+- **Every forty presses leaves a firefly** near the middle of that group, which
+  is the only trace of the order things were played in.
+- **Mouse clicks plant small flowers that never grow**, painted once, so that
+  clicking a thousand times costs nothing later.
+
+Only a count per key and the middle of each group of forty are kept, in memory.
+Nothing about what was typed is stored.
+
+Measured at ten presses a second on a full garden: 60 frames a second at 2x,
+also with the processor slowed six times. With no graphics chip at all and the
+processor slowed four times, 32 at 1x and 5 at 2x. No old laptop has been tried.
 
 ## Open questions
 

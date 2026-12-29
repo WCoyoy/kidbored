@@ -61,7 +61,7 @@ Tests execute against **real** Canvas, WebAudio and `KeyboardEvent` rather than
 fakes, because nearly all of this code is thin glue over browser APIs — a
 jsdom-style stub would happily accept calls a real canvas rejects. The mode
 tests use a real `Stage` with a spy audio engine, so the canvas paths in
-`paint.js` are genuinely exercised.
+`src/garden/` are genuinely exercised.
 
 What's covered, in rough order of how much it matters:
 
@@ -69,7 +69,8 @@ What's covered, in rough order of how much it matters:
 | --- | --- |
 | `scales.test.js` | That the pentatonic really contains no semitone or tritone — the thing that makes mashing sound good. Octave maths, A4 = 440, usable frequency range. |
 | `keys.test.js` | Auto-repeat, bare modifiers and modifier combos produce nothing. x rises left→right, y rises top→bottom, pitch never falls rightward, the number row outranks the Z row. Unmapped keys stay deterministic and on screen. |
-| `stage.test.js` | The particle pool is hard-bounded at 1400 under 20,000 spawns, slots don't leak state when recycled, physics ages and retires particles, the keep layer survives a resize. |
+| `stage.test.js` | The particle pool is hard-bounded at 1400 under 20,000 spawns, slots don't leak state when recycled, physics ages and retires particles, live effects stay out of the saved picture, and leaving fullscreen and coming back gives the identical picture. |
+| `garden.test.js` | One plant per key, always the same one, that only ever grows. A single press still shows after eight minutes; an old favourite cools to pink and stays there; twenty early taps are not remembered as a favourite; the flower never waits for the glow; the prompt stays clear. |
 | `modes.test.js` | Toddler celebrates once per 40 presses; preschool never repeats a target, and **a wrong letter is never punished** — no score change, no fanfare, but still a note and still spoken. |
 | `app.test.js` | Loads the real `index.html` in an iframe and plays it: Start begins a session with fullscreen refused, keys paint pixels on the canvas, ordinary keys are swallowed and Escape is not. The only test that exercises `main.js`. |
 | `band.test.js` | The arc: the same hard playing is bigger at the end of the song than the start, playing harder always does something, the band fills out across a session, and a finished lap goes round again. |
@@ -95,7 +96,11 @@ cancel it, so they can't pass just because the hold never started.
 | `src/music/organ.js` | A drawbar organ bed. Seven ranks, drawn out by press density; continuous oscillators that glide between chords and never retrigger, so a hundred presses a second move seven gain values instead of spawning a hundred voices. |
 | `src/audio/param.js` | `cancelFrom`: stops an AudioParam's automation while keeping where it got to. `cancelScheduledValues` removes the whole ramp, elapsed part included, which live is invisible but offline erases a fade retroactively. |
 | `src/audio/backing.js` | The band: lookahead-scheduled pad, bass, arpeggio and shaker. `standalone` decides who owns the harmony — its own C–Am–F–G loop with the pad, or a chord handed in by a song with the pad left off. Each instrument fades in on a continuous intensity rather than unlocking at a press count. |
-| `src/render/stage.js` | Two canvases: `keep` (never cleared, the accretion) and the frame buffer. 1400 pooled particles. |
+| `src/render/stage.js` | Two canvases: `keep` (the picture, drawn by the garden) and the frame buffer. 1400 pooled particles. |
+| `src/garden/garden.js` | What the child has made, as plants rather than paint: one per key with a count, so it can grow, relight and redraw at any size. A single repeat repaints one column; the glow follows within 160 ms. |
+| `src/garden/glow.js` | The heat map behind the flowers. Violet, pink, then amber where play concentrates, measured against the session's own spread. |
+| `src/garden/space.js` | Where each press of Space lands: a big star, pairs working outward, then glints. |
+| `src/garden/draw.js`, `sky.js` | How each thing looks. No state, so the same garden always draws the same picture. |
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
 | `src/shell/lock.js` | Fullscreen + keyboard lock + pointer lock, all feature-detected. |
