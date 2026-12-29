@@ -92,6 +92,17 @@
             await until('the pause screen', () => win.kidbored.phase === 'paused')
             await wait(300)
           }
+          if (q.get('scene') === 'finish') {
+            // Take over the frame clock and run the timer out at once.
+            let next = null
+            win.requestAnimationFrame = (cb) => { next = cb; return 1 }
+            await until('the main loop', () => next)
+            win.kidbored.mode.ctx.stage.draw = () => {}
+            let now = win.performance.now()
+            for (let i = 0; i < 1400 && win.kidbored.phase === 'playing'; i++) next(now += 50)
+            await until('the finish screen', () => win.kidbored.phase === 'done')
+            await wait(300)
+          }
           document.title = 'shot-ready'
         } catch (e) {
           // Make a failed shot impossible to mistake for a real one.

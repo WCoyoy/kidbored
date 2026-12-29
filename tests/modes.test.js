@@ -254,7 +254,7 @@ suite('preschool mode', () => {
   test('summary reports real counts', () => {
     const { mode } = harnessFor(PreschoolMode)
     mode.onKey(letter(mode.target))
-    assert.match(mode.summary(), /1 letters found/)
+    assert.match(mode.summary(), /1 letter found · 1 press$/)
   })
 })
 

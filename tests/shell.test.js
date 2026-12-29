@@ -3,14 +3,12 @@ import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, s
 import { holdToConfirm } from '../src/shell/hold.js'
 import { wirePause } from '../src/shell/pause.js'
 
-const RING = 2 * Math.PI * 44
+/** How full the button is, 0 to 1. */
+const held = (b) => Number(b.style.getPropertyValue('--held'))
 
 function holdButton() {
   const b = document.createElement('button')
-  b.innerHTML =
-    '<svg viewBox="0 0 100 100">' +
-    '<circle class="track" cx="50" cy="50" r="44"></circle>' +
-    '<circle class="fill" cx="50" cy="50" r="44"></circle></svg><span>Hold</span>'
+  b.textContent = 'Hold'
   document.body.appendChild(b)
   return b
 }
@@ -97,17 +95,16 @@ suite('hold-to-unlock — the child-resistance gate', () => {
   })
 
   // These must not pass vacuously: if the hold never started at all, "did not
-  // unlock" would be trivially true. So each one first proves the ring was
+  // unlock" would be trivially true. So each one first proves the button was
   // genuinely filling, then cancels it.
   test('does NOT fire on a quick tap', async () => {
     const done = spy()
     const b = holdButton()
-    const ring = b.querySelector('.fill')
     holdToConfirm(b, 5, done)
 
     point(b, 'pointerdown')
     await delay(200)
-    assert.lt(parseFloat(ring.style.strokeDashoffset), RING, 'the hold never actually started')
+    assert.gt(held(b), 0, 'the hold never actually started')
 
     point(b, 'pointerup')
     await delay(400)
@@ -118,16 +115,34 @@ suite('hold-to-unlock — the child-resistance gate', () => {
   test('cancels if the pointer slides off the button', async () => {
     const done = spy()
     const b = holdButton()
-    const ring = b.querySelector('.fill')
     holdToConfirm(b, 5, done)
 
     point(b, 'pointerdown')
     await delay(200)
-    assert.lt(parseFloat(ring.style.strokeDashoffset), RING, 'the hold never actually started')
+    assert.gt(held(b), 0, 'the hold never actually started')
 
     point(b, 'pointerleave')
     await delay(400)
     assert.equal(done.count(), 0, 'sliding off still unlocked')
+    b.remove()
+  })
+
+  test('cancels when a finger slides off, which sends no pointerleave', async () => {
+    const done = spy()
+    const b = holdButton()
+    holdToConfirm(b, 5, done)
+    const box = b.getBoundingClientRect()
+    const move = (x) => b.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, pointerType: 'touch', clientX: x, clientY: box.top + box.height / 2,
+    }))
+
+    point(b, 'pointerdown')
+    await delay(120)
+    move(box.left + box.width / 2)
+    assert.gt(held(b), 0, 'a wobble inside the button cancelled it')
+    move(box.right + 30)
+    await delay(120)
+    assert.equal(held(b), 0, 'the hold carried on without the finger')
     b.remove()
   })
 
@@ -141,26 +156,24 @@ suite('hold-to-unlock — the child-resistance gate', () => {
     b.remove()
   })
 
-  test('resets its progress ring after completing', async () => {
+  test('resets its progress after completing', async () => {
     const done = spy()
     const b = holdButton()
     holdToConfirm(b, 0.05, done)
     point(b, 'pointerdown')
     await delay(400)
-    const offset = parseFloat(b.querySelector('.fill').style.strokeDashoffset)
-    assert.close(offset, RING, 0.01, 'progress ring was left filled')
+    assert.equal(held(b), 0, 'progress was left filled')
     b.remove()
   })
 
-  test('a cancelled hold rewinds the ring to empty', async () => {
+  test('a cancelled hold empties the button', async () => {
     const done = spy()
     const b = holdButton()
     holdToConfirm(b, 5, done)
     point(b, 'pointerdown')
     await delay(200)
     point(b, 'pointerup')
-    const offset = parseFloat(b.querySelector('.fill').style.strokeDashoffset)
-    assert.close(offset, RING, 0.01, 'ring kept partial progress after release')
+    assert.equal(held(b), 0, 'the button kept partial progress after release')
     b.remove()
   })
 })
@@ -171,10 +184,8 @@ function pauseScreen() {
     '<div class="panel" data-panel>' +
     '<button class="go" data-action="continue">Keep playing</button>' +
     '<button class="hold" data-action="restart">' +
-    '<svg viewBox="0 0 100 100"><circle class="fill" cx="50" cy="50" r="44"></circle></svg>' +
     '<span>Hold to start over</span></button>' +
     '<button class="hold" data-action="menu">' +
-    '<svg viewBox="0 0 100 100"><circle class="fill" cx="50" cy="50" r="44"></circle></svg>' +
     '<span>Hold for the menu</span></button></div>'
   document.body.appendChild(root)
   return root
@@ -260,6 +271,23 @@ suite('pause screen — kid-proofing', () => {
 
     root.click()
     assert.equal(onContinue.count(), 1, 'a click on the backdrop should resume')
+    root.remove()
+  })
+
+  test('sliding off a hold button to cancel it does not resume', () => {
+    const root = pauseScreen()
+    const onContinue = spy()
+    wirePause(root, { onContinue, onRestart: spy(), onMenu: spy() })
+
+    // Down on the button, up on the backdrop: the browser's click goes to root.
+    point(root.querySelector('[data-action="menu"]'), 'pointerdown')
+    point(root, 'pointerup')
+    root.click()
+    assert.equal(onContinue.count(), 0, 'backing out of a hold restarted play')
+
+    point(root, 'pointerdown')
+    root.click()
+    assert.equal(onContinue.count(), 1, 'the backdrop stopped working afterwards')
     root.remove()
   })
 

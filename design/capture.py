@@ -57,9 +57,11 @@ SHOTS = [
     ("06-preschool-full", "age=preschool&music=song&presses=110&gap=18", 150,
      "Preschool later in a session: the target letter now competing against everything already painted."),
     ("07-pause-screen", "age=toddler&music=song&presses=40&scene=pause", 60,
-     "What a parent gets when they leave fullscreen. Continue is a tap; Start over and Back to menu need a hold, so a child cannot wipe their own drawing."),
+     "What a parent gets when they leave fullscreen: the picture, and the time left. Keep playing and Save are taps; Start over and Back to menu need a hold, so a child cannot wipe their own drawing."),
     ("08-quiet-mode", "age=toddler&music=off&presses=70&gap=20", 300,
      "Quiet. Same picture, no music."),
+    ("09-finish-screen", "age=preschool&music=song&presses=60&minutes=1&scene=finish", 60,
+     "When the timer runs out. Save takes over as the main button, and leaving still needs a hold."),
 ]
 
 

@@ -372,6 +372,17 @@ function grantPointerLock(app) {
   return state
 }
 
+/** Take over the frame clock and run the session's timer out in one go. */
+async function runOut(app) {
+  let frame = null
+  app.win.requestAnimationFrame = (cb) => { frame = cb; return 1 }
+  await delay(80)
+  assert.ok(frame, 'never caught the main loop')
+  app.win.kidbored.mode.ctx.stage.draw = () => {}
+  let now = app.win.performance.now()
+  for (let i = 0; i < 1400 && app.win.kidbored.phase === 'playing'; i++) frame(now += 50)
+}
+
 /** Longer than the 1.4s the app waits before asking for a dropped lock back. */
 const PAST_RETRY = 1700
 
@@ -432,20 +443,122 @@ suite('the app itself — the parent gets the mouse back', () => {
       await delay(420)
       assert.ok(lock.held, 'play never locked the pointer')
 
-      // Take over the frame clock and run the real minute out in one go.
-      let frame = null
-      app.win.requestAnimationFrame = (cb) => { frame = cb; return 1 }
-      await delay(80)
-      assert.ok(frame, 'never caught the main loop')
-      app.win.kidbored.mode.ctx.stage.draw = () => {}
-      let now = app.win.performance.now()
-      for (let i = 0; i < 1400 && app.win.kidbored.phase === 'playing'; i++) frame(now += 50)
-
+      await runOut(app)
       assert.equal(app.win.kidbored.phase, 'done', 'the timer never ran out')
       assert.notOk(lock.held, 'the finish screen kept the pointer, so Save cannot be clicked')
       const asked = lock.requests
       await delay(PAST_RETRY)
       assert.equal(lock.requests, asked, 'the finish screen took the pointer back')
+    } finally {
+      app.close()
+    }
+  })
+})
+
+suite('the app itself — the picture, before anyone has to leave', () => {
+  const begin = async ({ minutes, age = 'toddler' } = {}) => {
+    const app = await openApp()
+    app.downloads = []
+    app.win.HTMLAnchorElement.prototype.click = function () {
+      app.downloads.push({ name: this.download, href: this.href })
+    }
+    app.pause = () => app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+    app.shown = (sel) => app.$(sel).getClientRects().length > 0
+    app.$(`#age-choices [data-age="${age}"]`).click()
+    app.$('#music-choices [data-music="off"]').click()
+    if (minutes === 0) app.$('#timer-choices [data-min="0"]').click()
+    else if (minutes) {
+      app.$('#custom-min').value = String(minutes)
+      app.$('#custom-min').dispatchEvent(new app.win.Event('input', { bubbles: true }))
+    }
+    app.$('#go').click()
+    await delay(420)
+    app.key('KeyG', 'g')
+    app.key('Space', ' ')
+    await delay(60)
+    return app
+  }
+
+  test('pausing shows the painting itself, and how long is left', async () => {
+    const app = await begin({ minutes: 5 })
+    try {
+      app.pause()
+      assert.ok(app.shown('#review'), 'no pause screen')
+      const canvas = app.$('#picture canvas')
+      assert.ok(canvas && app.shown('#picture canvas'), 'the picture is not on the screen')
+      assert.ok(canvas.toDataURL() === app.win.kidbored.mode.ctx.stage.toPNG(),
+        'the preview is not what would be saved')
+      assert.match(app.$('#review-note').textContent, /^(5:00|4:5\d) left$/)
+      for (const sel of ['[data-action="continue"]', '#save', '[data-action="restart"]', '[data-action="menu"]']) {
+        assert.ok(app.shown(sel), `${sel} is missing`)
+      }
+      assert.deepEqual(app.errors, [])
+    } finally {
+      app.close()
+    }
+  })
+
+  test('with no timer it says so', async () => {
+    const app = await begin({ minutes: 0 })
+    try {
+      app.pause()
+      assert.equal(app.$('#review-note').textContent, 'No time limit')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('mashing Save downloads once, until the picture changes', async () => {
+    const app = await begin()
+    try {
+      const save = app.$('#save')
+      app.pause()
+      for (let i = 0; i < 12; i++) save.click()
+      assert.equal(app.downloads.length, 1, 'the Downloads folder is filling up')
+      assert.match(app.downloads[0].name, /^kidbored-\d{4}(-\d\d){5}\.png$/)
+      assert.match(app.downloads[0].href, /^data:image\/png/)
+      assert.match(save.textContent, /Download started/)
+
+      app.$('[data-action="continue"]').click()
+      await delay(200)
+      app.pause()
+      assert.ok(save.disabled, 'pausing alone made it a new picture')
+
+      app.$('[data-action="continue"]').click()
+      await delay(200)
+      app.key('KeyG', 'g')
+      app.pause()
+      assert.notOk(save.disabled, 'the new flower cannot be saved')
+      save.click()
+      assert.equal(app.downloads.length, 2)
+    } finally {
+      app.close()
+    }
+  })
+
+  test('at the end, Save is the main button and only a hold leaves', async () => {
+    const app = await begin({ minutes: 1, age: 'preschool' })
+    try {
+      await runOut(app)
+      assert.equal(app.win.kidbored.phase, 'done')
+      assert.equal(app.$('#review-title').textContent, 'All done!')
+      assert.ok(app.shown('#picture canvas'), 'the picture is gone')
+      assert.notOk(app.shown('[data-action="continue"]'), 'offered to carry on after the timer')
+      assert.notOk(app.shown('[data-action="restart"]'))
+
+      app.$('#save').click()
+      assert.equal(app.downloads.length, 1)
+      assert.ok(app.shown('#picture canvas'), 'saving took the picture away')
+
+      const menu = app.$('[data-action="menu"]')
+      menu.click()
+      app.$('#review').click()
+      assert.equal(app.win.kidbored.phase, 'done', 'a tap left the finish screen')
+      menu.dispatchEvent(new app.win.PointerEvent('pointerdown', { bubbles: true }))
+      await delay(2300)
+      assert.equal(app.win.kidbored.phase, 'idle', 'a two-second hold did not leave')
+      assert.ok(app.shown('#start'))
+      assert.notOk(app.shown('#review'))
     } finally {
       app.close()
     }

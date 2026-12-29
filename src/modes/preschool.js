@@ -134,7 +134,7 @@ export class PreschoolMode {
   }
 
   summary() {
-    return `${this.hits} letters found · ${this.presses} presses`
+    return `${this.hits} letter${this.hits === 1 ? '' : 's'} found · ${this.presses} press${this.presses === 1 ? '' : 'es'}`
   }
 
   hit(k, x, y) {
