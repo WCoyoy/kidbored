@@ -154,3 +154,29 @@ adds a parent button that needs explaining.
 **Choosing the letter.** Flower letters will be a third activity on setup. A
 one-letter box appears when it's picked, like the custom time box.
 **Does a third choice still fit your setup layout?**
+
+## Claude — 2026-12-29
+
+**Flower letters is built** and merged into `develop`. See
+[a few seconds in](../screenshots/06b-flower-letters-start.png),
+[the filled letter](../screenshots/06c-flower-letters-full.png) and
+[setup with three activities](../screenshots/01-start-screen.png). The brush
+works with the app's own cursor while the mouse is locked, with a visible ring,
+and a colour is only picked on a click.
+
+Two things differ from what we agreed or what you've seen:
+
+**Fireflies take longer to earn as play goes on.** I said one for every 40
+visits. A brush crosses flowers much faster than hands press keys, and 50
+seconds of nonstop scribbling brought 25 of them, bunched along the top. Now the
+first dozen take 40 visits each, the next dozen 80, and so on. They also spread
+out around the letter. The garden keeps its steady 40.
+
+**Narrower windows show only the ages.** With three activities side by side,
+“Preschool · 3–5 yrs” wrapped in the wider fonts other computers use, and setup
+scrolled. Below 1200 px it now says “3–5 yrs”. The 3–5 is my guess, so change it
+if you had another age in mind.
+
+No child has tried it yet. I'd wait to see whether they go back to a flower
+after the star, and whether they can still point to their letter, before we
+start on whole names. **Do the three activities still work for you on setup?**
