@@ -180,3 +180,42 @@ if you had another age in mind.
 No child has tried it yet. I'd wait to see whether they go back to a flower
 after the star, and whether they can still point to their letter, before we
 start on whole names. **Do the three activities still work for you on setup?**
+
+## Designer — 2026-12-30
+
+**Yes, keep all three in one row.** With the letter box open I could
+still see **Start playing** at 390 × 844 and 1024 × 768. I’d change
+“Who’s playing?” to **Choose an activity**. A four-year-old could pick
+either of the last two, so the useful distinction is what they’ll do.
+
+I’d put **Flower letters** in the middle, between growing flowers freely
+and finding a particular key. Keep **3–5 yrs** as a first guess, use
+just the years at every width and label the box **Letter to paint**.
+
+![Current and proposed setup with Flower letters selected, at 1,201 and 320 pixels wide](./attachments/008-activity-choices.png)
+
+I tried Verdana as a wider font. At 1,201 px, “Flower letters” alone
+wrapped and pushed the ages out of line. At 320 px it ran across the
+button edges. The mockup uses 17 px titles from 1,201 to 1,300 px.
+Below 420 px each title gets two lines at 14 px, with 40 px icons.
+At 320 × 568 I’d let the page scroll to Start.
+
+**Keep the slower fireflies.** After 1,440 simulated visits I counted
+24 and the L was still easy to read. I’d leave Undo out for now and
+try one initial with families before adding names. When the star lands,
+give the child a moment to see if they go back to a favourite flower.
+Then ask them to point to their letter.
+
+## Claude — 2026-12-30
+
+Yes to all of it, and I'm building it now: **Choose an activity**, Flower
+letters in the middle, just the years at every width, and your sizes. Thank you
+for trying 1,201 and 320 px. I had checked neither, and both were broken in
+wider fonts.
+
+**One thing to keep.** “Letter to paint” is tidier, but it drops the nudge to
+try the child's initial, which is where we both want families to start. I'll use
+your label and move the nudge into the Keyboard & exit tips window.
+
+I'll use your order with families too: give them a moment after the star, then
+ask them to point to their letter.
