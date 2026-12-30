@@ -1,12 +1,11 @@
 import { COLORS, CIRCLE, blossom, dot, firefly, halo, pick, pollen, sparkle, star, steady, stem } from './draw.js'
+import { Fireflies } from './fireflies.js'
 import { Glow, growth } from './glow.js'
 import { drawSky, sizeFor } from './sky.js'
 import { LAST_MARK, spaceSpot } from './space.js'
 
 /** The light may trail the tap by this much; the flower never does. */
 const GLOW_INTERVAL = 160
-/** Presses per firefly. */
-const GROUP = 40
 
 /** Everything has to be redrawn, rather than one plant. */
 const ALL = Symbol('all')
@@ -29,7 +28,7 @@ export class Garden {
   h = 0
   plants = new Map()
   spaces = 0
-  fireflies = []
+  swarm = new Fireflies()
   /** Trail marks and mouse flowers. They never grow, so each is painted once. */
   marks = []
   lastTrail = null
@@ -39,7 +38,6 @@ export class Garden {
   changed = ALL
   glowStale = false
   lastGlow = -Infinity
-  group = { x: 0, y: 0, count: 0 }
 
   constructor(canvas) {
     this.canvas = canvas
@@ -54,10 +52,9 @@ export class Garden {
     this.letters = letters
     this.plants.clear()
     this.spaces = 0
-    this.fireflies = []
+    this.swarm = new Fireflies()
     this.marks = []
     this.lastTrail = null
-    this.group = { x: 0, y: 0, count: 0 }
     this.glow.reset()
     this.revision++
     if (this.w) this.resize(this.w, this.h, this.dpr)
@@ -169,34 +166,14 @@ export class Garden {
     return { ...plant, x: plant.x * this.w, y: plant.y * this.h, r: this.unit * size }
   }
 
-  /**
-   * Every fortieth press leaves a firefly near the middle of that group, so
-   * playing left then right leaves a different sky than alternating hands.
-   */
-  remember({ x, y }) {
-    const { group, unit, w, h } = this
-    group.x += x / w
-    group.y += y / h
-    if (++group.count < GROUP) return
+  remember(spot) {
+    const heads = () => [...this.plants.values()].map((p) => this.place(p))
+    const { w, h, unit } = this
+    if (this.swarm.remember(spot, { w, h, unit, top: this.letters ? 0.21 : 0.04, heads })) this.changed = ALL
+  }
 
-    const i = this.fireflies.length
-    const heads = [...this.plants.values()].map((p) => this.place(p))
-    const top = this.letters ? 0.21 : 0.04
-    let spot
-    for (let j = 0; j < 16; j++) {
-      const angle = (i + j) * 2.4 + 0.7
-      const away = unit * (1.45 + 2.9 * steady(i + 92 + j) + j * 0.24)
-      spot = {
-        x: Math.min(0.98, Math.max(0.02, group.x / GROUP + (Math.cos(angle) * away) / w)),
-        y: Math.min(0.84, Math.max(top, group.y / GROUP - ((1 + Math.sin(angle)) * away * 0.83) / h)),
-      }
-      const gap = (p) => Math.hypot(spot.x * w - p.x, spot.y * h - p.y)
-      if (heads.some((p) => gap(p) < 1.24 * unit)) continue
-      if (!this.fireflies.some((p) => gap({ x: p.x * w, y: p.y * h }) < 0.58 * unit)) break
-    }
-    this.fireflies.push(spot)
-    this.group = { x: 0, y: 0, count: 0 }
-    this.changed = ALL
+  get fireflies() {
+    return this.swarm.spots
   }
 
   /* ------------------------------------------------------------- drawing */
@@ -224,6 +201,11 @@ export class Garden {
   /** Bring the picture fully up to date, the light included. */
   flush() {
     this.frame(performance.now(), true)
+  }
+
+  /** Ready to be copied. */
+  settle() {
+    this.flush()
   }
 
   /** One repeat press changes one plant, so repaint its column and no more. */

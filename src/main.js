@@ -7,6 +7,8 @@ import { greensleeves } from './music/songs/greensleeves.js'
 import { resolveKey } from './input/keys.js'
 import { ToddlerMode } from './modes/toddler.js'
 import { PreschoolMode } from './modes/preschool.js'
+import { LettersMode } from './modes/letters.js'
+import { parseLetter } from './garden/alphabet.js'
 import { engage, release, releasePointer, keepPointerLocked, onFullscreenExit, supportNote } from './shell/lock.js'
 import { parseMinutes, MAX_MINUTES } from './shell/duration.js'
 import { wirePause } from './shell/pause.js'
@@ -26,6 +28,9 @@ const promptLabel = $('#prompt-label')
 const promptLetter = $('#prompt-letter')
 const customInput = $('#custom-min')
 const customNote = $('#custom-note')
+const letterRow = $('#letter-row')
+const letterInput = $('#letter')
+const letterNote = $('#letter-note')
 
 const stage = new Stage(stageEl)
 let audio = null
@@ -34,7 +39,10 @@ let mode = null
 
 /** @type {'idle' | 'playing' | 'paused' | 'done'} */
 let phase = 'idle'
+/** Which activity: 'toddler', 'preschool' or 'letters'. */
 let age = 'toddler'
+/** Only ever in memory: it may be the first letter of a child's name. */
+let letter = 'A'
 let limitMinutes = 10
 let musicChoice = 'song'
 let remaining = 0
@@ -43,7 +51,7 @@ let laps = 0
 
 // Virtual cursor: under pointer lock the real cursor is hidden and we only get
 // deltas, so we track the position ourselves and clamp it to the viewport.
-const cursor = { x: 0, y: 0, speed: 0 }
+const cursor = { x: 0, y: 0, speed: 0, touch: false }
 
 /* ---------------------------------------------------------- start screen */
 
@@ -60,6 +68,22 @@ window.addEventListener('resize', paintSetup)
 
 wireChoices('#age-choices', (btn) => {
   age = btn.dataset.age
+  letterRow.hidden = age !== 'letters'
+})
+
+letterInput.addEventListener('focus', () => letterInput.select())
+letterInput.addEventListener('input', () => {
+  const typed = parseLetter(letterInput.value)
+  // Keep the previous good letter rather than starting on nothing.
+  letterNote.textContent = typed ? '' : 'Type one letter, A to Z.'
+  if (!typed) return
+  letter = typed
+  letterInput.value = typed
+})
+// Whatever is showing when they press Start is what will grow.
+letterInput.addEventListener('blur', () => {
+  letterInput.value = letter
+  letterNote.textContent = ''
 })
 wireChoices('#timer-choices', (btn) => {
   limitMinutes = Number(btn.dataset.min)
@@ -145,7 +169,7 @@ async function begin() {
     : musicChoice === 'groove'
       ? new Groove(audio, { arcSource: () => (mode ? mode.progress : 0) })
       : new Music(audio, greensleeves, {
-        mode: age === 'toddler' ? 'press' : 'time',
+        mode: age === 'preschool' ? 'time' : 'press',
         onFinish: (lap) => { laps = lap },
       })
   music.reset()
@@ -154,9 +178,13 @@ async function begin() {
   keepPointerLocked(document.documentElement)
 
   const ctx = { stage, audio, music }
-  mode = age === 'toddler' ? new ToddlerMode(ctx) : new PreschoolMode(ctx)
-
-  stage.garden.reset({ letters: mode.letters })
+  if (age === 'letters') {
+    mode = new LettersMode(ctx, letter)
+    stage.show(stage.bouquet, { letter })
+  } else {
+    mode = age === 'toddler' ? new ToddlerMode(ctx) : new PreschoolMode(ctx)
+    stage.show(stage.garden, { letters: mode.letters })
+  }
   cursor.x = stage.w / 2
   cursor.y = stage.h / 2
 
@@ -346,6 +374,7 @@ const isPlay = (e) => phase === 'playing' && !e.composedPath().includes(pauseBut
 
 /** Under pointer lock a mouse only reports how far it moved; a finger is where it is. */
 function moveCursor(e) {
+  cursor.touch = e.pointerType === 'touch'
   if (document.pointerLockElement && e.pointerType !== 'touch') {
     cursor.x += e.movementX
     cursor.y += e.movementY
@@ -362,7 +391,7 @@ window.addEventListener('pointermove', (e) => {
   moveCursor(e)
   cursor.speed = Math.hypot(e.movementX || 0, e.movementY || 0) * 60
 
-  if (mode) mode.onPointerMove(cursor.x, cursor.y, cursor.speed)
+  if (mode) mode.onPointerMove(cursor.x, cursor.y, cursor.speed, e.pointerId)
 })
 
 window.addEventListener('pointerdown', (e) => {
@@ -370,7 +399,7 @@ window.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   // A finger lands without moving there first.
   moveCursor(e)
-  if (mode) mode.onPointerDown(cursor.x, cursor.y)
+  if (mode) mode.onPointerDown(cursor.x, cursor.y, e.pointerId)
 })
 
 window.addEventListener('contextmenu', (e) => {
@@ -405,6 +434,7 @@ stage.start((dt, time) => {
   // On top of the finished frame. Anything drawn during update() is erased by
   // the stage's own clear on the very next line.
   if (phase !== 'playing') return
+  if (mode && mode.drawOver) mode.drawOver(stage.ctx, cursor)
   drawCursor(time)
 })
 

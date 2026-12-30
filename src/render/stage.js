@@ -1,10 +1,11 @@
+import { Bouquet } from '../garden/bouquet.js'
 import { Garden } from '../garden/garden.js'
 
 const POOL_SIZE = 1400
 
 /**
- * Two canvases: `keep` is the picture, which the garden draws and never
- * clears during a session; `el` is redrawn each frame (keep + live particles).
+ * Two canvases: `keep` is the picture, which the scene (a garden or a
+ * bouquet) draws and never clears during a session; `el` is redrawn each frame (keep + live particles).
  *
  * Particles are pooled because mashing produces a torrent of them and we don't
  * want the GC pausing mid-session on a parent's five-year-old laptop.
@@ -23,6 +24,9 @@ export class Stage {
     this.ctx = el.getContext('2d', { alpha: false })
     this.keep = document.createElement('canvas')
     this.garden = new Garden(this.keep)
+    this.bouquet = new Bouquet(this.keep)
+    /** Whichever of the two is on the screen. */
+    this.scene = this.garden
 
     for (let i = 0; i < POOL_SIZE; i++) this.pool.push(blank())
 
@@ -41,9 +45,18 @@ export class Stage {
     this.el.height = Math.floor(h * this.dpr)
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
 
-    // The garden knows what was planted, so it draws the picture again at the
+    // The scene knows what was planted, so it draws the picture again at the
     // new size. Scaling the old pixels squashed it whenever fullscreen ended.
-    this.garden.resize(w, h, this.dpr)
+    this.scene.resize(w, h, this.dpr)
+  }
+
+  /** Start a new picture: `garden` or `bouquet`, with its own options. */
+  show(scene, options) {
+    // One count for both, or a new picture could match the last one saved.
+    scene.revision = Math.max(scene.revision, this.scene.revision)
+    this.scene = scene
+    Object.assign(scene, { w: this.w, h: this.h, dpr: this.dpr })
+    scene.reset(options)
   }
 
   spawn(o) {
@@ -87,7 +100,7 @@ export class Stage {
 
       update(dt, now / 1000)
       this.step(dt)
-      this.garden.frame(now)
+      this.scene.frame(now)
       this.draw()
       if (overlay) overlay(dt, now / 1000)
 
@@ -102,12 +115,12 @@ export class Stage {
 
   /** Which version of the picture this is. */
   get revision() {
-    return this.garden.revision
+    return this.scene.revision
   }
 
   /** A copy of just the art: no prompt, cursor or live effects. */
   picture() {
-    this.garden.flush()
+    this.scene.settle()
     const out = document.createElement('canvas')
     out.width = this.keep.width
     out.height = this.keep.height
