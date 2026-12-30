@@ -1,5 +1,6 @@
 import { blossom, leaf, halo, sparkle, dot, firefly, steady } from '../../../../src/garden/draw.js'
 import { drawSky, sizeFor } from '../../../../src/garden/sky.js'
+import { growth } from '../../../../src/garden/glow.js'
 
 const ink='#241c43'
 const mint=['#73e0af','#4cbeab','#a0e495','#52d3a8']
@@ -52,7 +53,7 @@ function path(c,d,fill,stroke=ink,width=.08) {
   if(stroke) { c.strokeStyle=stroke; c.lineWidth=width; c.stroke(shape) }
 }
 
-function bow(c,y) {
+function bow(c,y,complete) {
   c.save()
   c.translate(0,y)
   c.rotate(-.09)
@@ -71,10 +72,15 @@ function bow(c,y) {
   }
   path(c,'M-.46 -.36Q-.11 -.73 .42 -.45Q.59 -.14 .46 .41Q0 .67 -.45 .45Q-.63 .1 -.46 -.36Z','#ff7392',ink,.11)
   path(c,'M-.29 -.19Q-.21 -.36 .08 -.3',null,'#ffd7c9',.115)
+  if(complete) {
+    halo(c,0,0,1.6,'#ffdf6a')
+    path(c,'M0 -.58L.2 -.21 .62 -.13 .32 .16 .38 .57 0 .38 -.38 .57 -.32 .16 -.62 -.13 -.2 -.21Z','#ffda5e',ink,.075)
+    sparkle(c,-.09,-.04,.12,'#fffeec')
+  }
   c.restore()
 }
 
-function stems(c,{stems,base,knot}) {
+function stems(c,{stems,base,knot},complete) {
   c.save()
   c.translate(0,base)
   const h=knot-base
@@ -114,7 +120,7 @@ function stems(c,{stems,base,knot}) {
     }
     c.restore()
   }
-  bow(c,h)
+  bow(c,h,complete)
   c.restore()
 }
 
@@ -155,30 +161,50 @@ function littleDaisy(c,x,y,size,color) {
   dot(c,x,y,size*.29,'#ffc54c')
 }
 
+// Keep the live picture and the print at their own size. The heat map only
+// needs updating on a visit, not during every frame of a pulse.
+export function lightBouquet(plan,flowers,glow,w,h) {
+  if(!glow.total) {
+    plan.light=null
+    return
+  }
+  const lit=[]
+  for(const {n,x,y} of plan.sites) {
+    const flower=flowers.get(n)
+    if(flower?.count>1) lit.push({
+      x:w/2+x*plan.unit,y:plan.y0+y*plan.unit,count:flower.count,best:flower.best
+    })
+  }
+  glow.render(lit,w,h,plan.unit*.95)
+  plan.light=glow.canvas
+}
+
 export function picture(c,w,h,plan,flowers,{paper=false,now=Infinity}={}) {
   c.lineCap=c.lineJoin='round'
   const {unit,y0,sites,guides}=plan
   const scale=sizeFor(w,h)
   drawSky(c,w,h,scale,{sky:['#18143d','#392c70','#8257a2'],hills:[.8,.87],stars:.94})
   halo(c,w*.5,y0+plan.base*.58*unit,Math.min(w*.64,h*.61),'#a876ff')
+  if(plan.light) c.drawImage(plan.light,0,0,w,h)
   for(const [x,y,i] of [[.1,.62,1],[.9,.59,6],[.205,.76,12],[.783,.745,23]]) {
     if(w>700 || i>10) firefly(c,x*w,y*h,scale*(i<10?10:7),i)
   }
   c.save()
   c.translate(w/2,y0)
   c.scale(unit,unit)
-  stems(c,plan)
+  stems(c,plan,flowers.size===sites.length)
   const open=guides.filter(g=>g.points.some(p=>!flowers.has(p.n)))
   if(!paper) for(const guide of open) outline(c,guide)
   const grown=[]
   for(const site of sites) {
     const saved=flowers.get(site.n)
     if(!saved) continue
-    const {color,seed,time}=saved
+    const {color,seed,time,count,accent}=saved
     const t=Math.min(1,Math.max(0,(now-time)/270))
     const bounce=1+2.3*(t-1)**3+1.3*(t-1)**2
-    const r=(.82+.13*steady(seed+23))*(.18+.82*bounce)
-    const p={...site,color,seed,r,t}
+    const pulse=count===1 ? .18+.82*bounce : 1+.16*Math.sin(t*Math.PI)
+    const r=(.82+.13*steady(seed+23))*(1+.105*growth(count))*pulse
+    const p={...site,color,seed,r,t,count,accent}
     grown.push(p)
     halo(c,p.x,p.y,1.8*r,color)
   }
@@ -198,17 +224,27 @@ export function picture(c,w,h,plan,flowers,{paper=false,now=Infinity}={}) {
   for(const {x,y,color,seed,r} of grown) {
     blossom(c,{x,y,r,color,n:seed,count:3,small:steady(seed+11)<.55})
   }
-  for(const {x,y,r,seed,t,n} of grown) {
+  for(const {x,y,r,seed,t,n,count,accent} of grown) {
     const angle=seed*2.4
     const dx=x+r*.98*Math.cos(angle),dy=y+r*.98*Math.sin(angle)
     if(steady(seed+47)>.24 && !sites.some(p=>p.n!==n && Math.hypot(p.x-dx,p.y-dy)<.88)) {
       littleDaisy(c,dx,dy,r*.33,steady(seed+96)>.35?'#fff8d6':'#fbbdeb')
     }
+    // Leave glints at the rim. Keep faces and letter openings clear.
+    if(count>1) {
+      const amount=1+Math.log2(count-1)
+      for(let i=0;i<Math.min(7,amount);i++) {
+        const a=angle+2.4*(i+1)
+        const px=x+Math.cos(a)*1.24,py=y+Math.sin(a)*1.24
+        if(sites.some(q=>q.n!==n && Math.hypot(px-q.x,py-q.y)<.8)) continue
+        sparkle(c,px,py,(i%2 ? .095 : .16)*Math.min(1,amount-i),i%2?'#fff6d6':accent,a)
+      }
+    }
     if(t<1) {
       for(let i=0;i<5;i++) {
         const a=i*1.26+seed
         const d=1+t
-        sparkle(c,x+Math.cos(a)*d,y+Math.sin(a)*d,.19*(1-t),'#ffe882')
+        sparkle(c,x+Math.cos(a)*d,y+Math.sin(a)*d,.19*(1-t),accent || '#ffe882')
       }
     }
   }

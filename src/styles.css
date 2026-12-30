@@ -93,17 +93,18 @@ button, summary { cursor: pointer; }
   color: #5832b8;
 }
 #age-choices button {
-  display: grid;
-  grid-template-columns: 32% auto;
-  align-content: center;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  text-align: left;
-  gap: 3px 12px;
-  padding: 10px 15px;
+  gap: 2px;
+  padding: 10px 4px 12px;
 }
-#age-choices img { grid-row: span 2; width: 100%; max-width: 66px; justify-self: center; }
-#age-choices strong { align-self: end; }
-#age-choices span { align-self: start; }
+#age-choices i { font-style: normal; }
+#age-choices img { width: 62px; height: 58px; object-fit: contain; margin-bottom: 3px; }
+.letter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 11px; font-size: 15px; font-weight: 650; }
+.letter-row[hidden] { display: none; }
+.letter-row input { width: 58px; height: 47px; border-radius: 13px; font-size: 24px; font-weight: 800; }
+.letter-row .custom-note { flex-basis: 100%; }
 #timer-choices { gap: 9px; }
 #timer-choices > * { height: 47px; border-radius: 13px; padding: 0; }
 #timer-choices [aria-pressed=true] { background: var(--accent); color: white; }
@@ -356,13 +357,18 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
   .picture canvas { max-width: 87vw; max-height: 39vh; }
   .tray { flex: none; width: min(420px, 100%); margin-top: 0; }
 }
+/* Three across leaves no room for the age band's name, only its years. Fonts
+   outside macOS are wider, so this goes sooner than it seems to need to. */
+@media (max-width: 1200px) {
+  #age-choices i { display: none; }
+  #age-choices strong { font-size: 15px; letter-spacing: -.02em; white-space: nowrap; }
+}
 @media (max-width: 1150px) {
   .setup { grid-template-columns: minmax(0, 1fr) 53%; gap: 3%; }
   .duet { width: 105%; }
   .setup .panel { padding-inline: 23px; }
   .choice strong { font-size: 16px; }
   .choice span { font-size: 13px; }
-  #age-choices button { padding-inline: 7px; gap: 2px 7px; }
   #age-choices [aria-pressed=true]::after { width: 16px; height: 16px; top: 5px; right: 5px; }
 }
 /* No room beside the controls: the illustration steps aside. */
@@ -376,8 +382,11 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
   .screen { padding-block: 15px; }
   .duet { max-width: 79vh; }
   .group { margin-bottom: 16px; }
-  .panel { padding-block: 21px 25px; }
+  .panel { padding-block: 18px 22px; }
   .tips { margin-top: 13px; }
+  #age-choices img { height: 45px; margin-bottom: 0; }
+  .letter-row { margin-top: 8px; }
+  .letter-row input { height: 42px; }
 }
 @media (max-width: 620px) {
   .panel, .setup .panel { padding: 20px 14px 24px; border-radius: 23px; }
@@ -389,9 +398,11 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
   .choices, #timer-choices { gap: 6px; }
   .choice strong { font-size: 16px; }
   .choice span { font-size: 12px; }
-  #age-choices button { display: flex; flex-direction: column; align-items: center; padding: 6px 0 11px; }
-  #age-choices strong, #age-choices span { align-self: center; }
-  #age-choices img { width: 54px; }
+  #age-choices button { padding: 6px 0 9px; }
+  #age-choices strong { font-size: 13px; }
+  #age-choices img { height: 48px; margin-bottom: 0; }
+  .letter-row { margin-top: 8px; font-size: 14px; }
+  .letter-row input { height: 42px; }
   #timer-choices { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row; }
   #timer-choices > * { font-size: 14px; height: 43px; }
   #timer-choices input { grid-column: 1/-1; font-size: 16px; }
@@ -404,5 +415,6 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
   .screen { padding-inline: 10px; }
   .setup .panel { padding-inline: 10px; }
   .choice span { font-size: 11px; }
+  #age-choices strong { font-size: 12px; }
   #timer-choices > button { font-size: 13px; }
 }

@@ -6,10 +6,11 @@
  *   label        string
  *   letters      true to write letters on the flowers and keep the top clear
  *   onKey(k)                 k is a KeyPoint from input/keys.js
- *   onPointerMove(x, y, speed)
- *   onPointerDown(x, y)
+ *   onPointerMove(x, y, speed, id)   id tells one finger from another
+ *   onPointerDown(x, y, id)
  *   update(dt, time)
  *   progress     getter, 0..1 toward the next celebration
+ *   drawOver(ctx, cursor)    optional: on top of the frame, never in the picture
  *   summary()    string, shown on the end screen
  */
 

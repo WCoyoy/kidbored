@@ -11,31 +11,38 @@
     <canvas id="garden" tabindex="0" aria-describedby="how" aria-label="Flower letters"></canvas>
     <header>
       <img src="../002-night-garden/logo.svg" alt="KidBored">
-      <button id="edit"><svg viewBox="0 0 24 24"><path d="M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1ZM14 6l4 4"/></svg>Change word</button>
-      <button id="save" class="gold" aria-label="Save picture"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>Save<span> picture</span></button>
+      <button id="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>Pause</button>
     </header>
     <p id="hint" role="status"></p>
     <div id="tools">
       <div id="paints" role="group" aria-label="Flower colours"></div>
-      <div class="actions">
-        <button id="undo" title="Undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12h-4M9 4l-6 6 6 6"/></svg></button>
-        <button id="clear" title="Start over" aria-label="Start over"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.4 7M3 4v6h6"/></svg></button>
-      </div>
     </div>
-    <p id="how" hidden>Move the mouse or drag a finger across the outlines. You can also press the matching letter or Space to grow flowers.</p>
+    <p id="how" hidden>Brush the letters or press a matching key. Brush again to add light. Pause to save or change the word.</p>
     <div id="brush" hidden></div>
   </main>
   <dialog aria-labelledby="title">
-    <form>
-      <h1 id="title">What shall we grow?</h1>
+    <h1 id="title">Paused</h1>
+    <section id="parent">
+      <button id="resume" class="gold" autofocus>Keep playing</button>
+      <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg><span>Save picture</span></button>
+      <button id="edit"><svg viewBox="0 0 24 24"><path d="M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1ZM14 6l4 4"/></svg>Change word</button>
+      <div id="changes">
+        <p>Hold for 2 seconds to remove flowers.</p>
+        <div class="buttons">
+          <button id="undo">Undo stroke</button>
+          <button id="clear">Start over</button>
+        </div>
+      </div>
+    </section>
+    <form hidden>
       <div id="entry">
         <label for="word">One letter, a name or a word</label>
         <input id="word" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-describedby="error">
         <div id="examples"><button type="button">A</button><button type="button">MIA</button><button type="button">LUNA</button><button type="button">LOVE</button></div>
         <p id="error" role="alert"></p>
       </div>
-      <p id="replace">This will clear the flowers on your picture.</p>
-      <div class="buttons"><button type="button" id="cancel">Cancel</button><button id="apply" class="gold">Grow it</button></div>
+      <p id="replace">This clears the current picture. Hold for 2 seconds to start a new one.</p>
+      <div class="buttons"><button type="button" id="cancel">Back</button><button type="button" id="apply" class="gold">Grow it</button></div>
     </form>
   </dialog>
   <p id="local" hidden>For the interactive version, open this study through the project’s local server. <a href="../008-bouquet.png">See the finished bouquet</a></p>

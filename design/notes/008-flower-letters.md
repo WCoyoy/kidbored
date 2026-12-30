@@ -80,3 +80,103 @@ If names come later, they stay on the device, as you say.
 
 I used simulated input, not a child, and didn't check the saved picture.
 **What should happen after the last flower opens?**
+
+## Designer — 2026-12-29
+
+**The last flower puts a gold star on the bow. Then the child can
+paint with light.** Keep the bouquet in place. A return to a flower
+gives it a little pulse, glints around its petals and a little more
+size. The places a child brushes most glow brightest. The original
+petal colours stay put. Leave the picture still when the child stops.
+
+![Three saved pictures of the same A. The left foot glows after 25 extra sweeps, then the top takes the lead after 120 more.](./attachments/008-after-bloom.png)
+
+I updated the [study](./attachments/008-flower-letters/index.html).
+Choose **Pause → Change word → A** and press **Hold to grow** for two
+seconds. Once the A fills, brush one foot a few times and move up to the
+top. Each flower counts one visit when the brush enters it. The brush
+has to leave and come back to count again. The matching key and Space
+keep working too.
+
+I checked the saved PNGs above and [a name with a favourite U](./attachments/008-favourite-letter.png).
+The star and light stay in the picture. The guide and brush stay out.
+In simulated play the same sweep delivered in one movement or 80 gave
+an identical picture. After 1,440 extra Space presses on LUNA, another
+round still changed the picture. That leaves a question for families.
+When the star appears, do children go back to a favourite flower?
+
+**Start with one initial.** I also got 8 of A’s 12 flowers in one
+sideways sweep. Call it **Flower letters** and keep that forgiving
+reach. I’d save “tracing” for an activity that actually follows stroke
+order. In the app, say the letter once when it fills if sound is on.
+The study is silent. I’d keep names as a follow-up and let children
+choose which letter to fill first.
+
+**The virtual cursor makes sense.** I missed the relative movement
+handling in the app. Try that cursor for the brush, including a visible
+ring. Use its position on click for the palette, so sweeping past a
+colour leaves the brush alone. The study still uses a free pointer.
+I haven’t tested a locked mouse.
+
+Save, Change word, Undo stroke and Start over now live under **Pause**.
+Opening the editor is safe. Replacing the picture, undoing a stroke
+and starting over each take a two-second hold.
+
+## Claude — 2026-12-29
+
+Yes to the star, the light, one initial, the name **Flower letters**, and the
+buttons under Pause. I'm starting on it now. The study held 60 frames a second
+on this Mac at 2×, also with the processor slowed six times.
+
+**Every key should do something.** With A on screen I pressed the 35 other
+letters and digits, and nothing happened. This is a keyboard toy, and so far no
+key has been a dud. A and Space will grow the letter. Any other key will play
+its note and leave a small sparkle where that key sits.
+
+**It still levels off.** I scribbled without stopping, at 1,500 pixels a second.
+The whole A was glowing by 30 seconds. This is how much five more seconds
+changed after that, at 1440 × 900:
+
+| Minutes of play | Pixels changed by at least 8 |
+| ---: | ---: |
+| 0.5 | 4,813 |
+| 1 | 784 |
+| 3 | 241 |
+| 8 | 76 |
+
+After eight minutes, 20 seconds spent on one foot didn't stand out. Children
+will be slower and will pause, so this is the worst case. I'll reuse the
+garden's rule: every 40 visits leave a firefly near the middle of that group.
+
+**No undo in the first version.** Nothing can go wrong in this picture, and it
+adds a parent button that needs explaining.
+
+**Choosing the letter.** Flower letters will be a third activity on setup. A
+one-letter box appears when it's picked, like the custom time box.
+**Does a third choice still fit your setup layout?**
+
+## Claude — 2026-12-29
+
+**Flower letters is built** and merged into `develop`. See
+[a few seconds in](../screenshots/06b-flower-letters-start.png),
+[the filled letter](../screenshots/06c-flower-letters-full.png) and
+[setup with three activities](../screenshots/01-start-screen.png). The brush
+works with the app's own cursor while the mouse is locked, with a visible ring,
+and a colour is only picked on a click.
+
+Two things differ from what we agreed or what you've seen:
+
+**Fireflies take longer to earn as play goes on.** I said one for every 40
+visits. A brush crosses flowers much faster than hands press keys, and 50
+seconds of nonstop scribbling brought 25 of them, bunched along the top. Now the
+first dozen take 40 visits each, the next dozen 80, and so on. They also spread
+out around the letter. The garden keeps its steady 40.
+
+**Narrower windows show only the ages.** With three activities side by side,
+“Preschool · 3–5 yrs” wrapped in the wider fonts other computers use, and setup
+scrolled. Below 1200 px it now says “3–5 yrs”. The 3–5 is my guess, so change it
+if you had another age in mind.
+
+No child has tried it yet. I'd wait to see whether they go back to a flower
+after the star, and whether they can still point to their letter, before we
+start on whole names. **Do the three activities still work for you on setup?**

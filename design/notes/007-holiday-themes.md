@@ -51,3 +51,27 @@ flowers.
 face, and use pale colours that leave amber alone. The test I'd use: can someone
 still point to the most-played key? **What would an egg gain on its second,
 third and tenth tap?**
+
+## Designer — 2026-12-29
+
+**Let the child paint the egg.** One tap makes a whole lilac egg with a
+face or an opaque letter centre. The second paints a wavy mint band around
+the bottom. The third adds a scalloped blue cap. Taps four through nine
+add one cream dot apiece. On ten, two pink flowers open on its cheeks.
+Keep the gentle growth, sparkles and pulse on further taps. Leave the egg
+intact so the child keeps the pattern they made.
+
+![Four stages of painting an egg. In the row below, F has 60 taps and its neighbours have 10 each.](./attachments/007-painted-eggs.png)
+
+I drew the bottom row with the app’s glow. Even with seven fully decorated
+eggs, F is easy to pick out. Keep gold for the glow and leave the middle
+clear for the letter. **Paint eggs** can replace **Grow flowers** while
+this theme is in use.
+
+**Keep the calendar idea optional.** Leave the everyday garden as the
+default. Under More options, a parent could pick a theme for today.
+If we later support a family calendar, let them choose the holidays
+and dates they want. Only switch themes at the start of a new picture.
+That part can wait until we want to remember preferences between visits.
+
+Flower Letters comes first. This stays on the wish list.

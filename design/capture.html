@@ -66,6 +66,11 @@
         try {
           await until('the app to boot', () => win.kidbored && doc.querySelector('#go') && mainLoop)
           if (q.get('age')) click(`#age-choices [data-age="${q.get('age')}"]`)
+          if (q.get('letter')) {
+            const input = doc.querySelector('#letter')
+            input.value = q.get('letter')
+            input.dispatchEvent(new win.Event('input', { bubbles: true }))
+          }
           if (q.get('music')) click(`#music-choices [data-music="${q.get('music')}"]`)
           if (q.get('minutes')) {
             const input = doc.querySelector('#custom-min')
@@ -93,6 +98,18 @@
                 bubbles: true,
               }))
               await wait(Number(q.get('gap') || 26))
+            }
+            // Flower letters is brushed, not typed: visit so many of its
+            // places in order, going round again on the first few.
+            const brushed = Number(q.get('brush') || 0)
+            for (let i = 0; i < brushed; i++) {
+              const { bouquet } = win.kidbored.mode
+              const total = bouquet.flowers.length
+              const { x, y } = bouquet.at(i < total ? i : i % 4)
+              win.dispatchEvent(new win.PointerEvent('pointerdown', {
+                clientX: x, clientY: y, pointerId: 1, bubbles: true, cancelable: true,
+              }))
+              await wait(26)
             }
             // Let the last frame's particles settle and the paint land.
             await wait(500)
