@@ -781,12 +781,17 @@ suite('the app itself — flower letters', () => {
     const app = await openApp()
     try {
       app.$('#age-choices [data-age="letters"]').click()
-      for (const [w, h] of [[1440, 900], [1280, 665], [1024, 768], [390, 844]]) {
-        app.frame.style.width = `${w}px`
-        app.frame.style.height = `${h}px`
-        await delay(80)
-        const { scrollHeight, clientHeight } = app.$('#start')
-        assert.lte(scrollHeight, clientHeight + 1, `${w}x${h} scrolls`)
+      // Verdana stands in for every wider font: on Linux the labels wrapped
+      // and the page scrolled, and on the Mac it was built on nothing showed.
+      for (const font of ['', 'Verdana, "DejaVu Sans"']) {
+        app.doc.documentElement.style.fontFamily = font
+        for (const [w, h] of [[1440, 900], [1280, 665], [1160, 800], [1024, 768], [390, 844]]) {
+          app.frame.style.width = `${w}px`
+          app.frame.style.height = `${h}px`
+          await delay(80)
+          const { scrollHeight, clientHeight } = app.$('#start')
+          assert.lte(scrollHeight, clientHeight + 1, `${w}x${h} scrolls in ${font || 'our font'}`)
+        }
       }
     } finally {
       app.close()
