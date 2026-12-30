@@ -35,13 +35,12 @@ svg {
   stroke-linecap: round; stroke-linejoin: round; margin-right: .42em; pointer-events: none;
 }
 .gold { background: #ffdc60; box-shadow: 0 4px 0 #f89e44, 0 7px 0 var(--ink), 0 10px 18px #17102c44 }
-#save span { white-space: pre }
 #hint {
   pointer-events: none; color: var(--paper); position: absolute; margin: 0;
   left: 5%; width: 90%; text-align: center; font-size: clamp(18px,2vw,29px);
   text-shadow: 0 3px 0 var(--ink); letter-spacing: -.025em; transform: translateY(-50%);
 }
-#tools, #paints, .actions { display: flex; align-items: center; justify-content: center; gap: 6px }
+#tools, #paints { display: flex; align-items: center; justify-content: center; gap: 6px }
 #tools {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: clamp(16px,4.5vh,48px);
   background: var(--paper); border: 3px solid var(--ink); box-shadow: var(--shadow);
@@ -54,9 +53,17 @@ svg {
 #paints button[aria-pressed=true] { background: #ebe4ff; box-shadow: inset 0 0 0 3px #7452dc }
 #paints canvas { position: static; width: 84%; height: 84%; transition: transform .14s }
 #paints button:hover canvas { transform: scale(1.12) rotate(-12deg) }
-.actions { border-left: 2px solid #ded5d9; margin-left: 6px; padding-left: 8px; height: 40px; gap: 0 }
-.actions svg { margin: 0; width: 50%; height: 50% }
-.actions button:hover { color: #7244da }
+#parent > button { width: 100%; margin: 0 0 19px }
+#changes { border-top: 1px solid #dcd3c8; padding-top: 4px; margin-top: 27px }
+#changes p { font-size: 15px; color: #655b7a }
+.buttons button { font-size: .94rem }
+button.holding {
+  background-image: linear-gradient(90deg,#8de3bb 50%,transparent 50%);
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  animation: hold 2s linear forwards;
+}
+@keyframes hold { to { background-position: 0 0 } }
 #brush {
   position: fixed; pointer-events: none; border-radius: 50%; transform: translate(-50%,-50%);
   border: 2px dashed #fffd; background: #ffffff13; box-shadow: 0 0 14px #fff1b33b;
@@ -81,11 +88,9 @@ input { font-size: 1.55rem; width: 100%; text-transform: uppercase; text-align: 
   header { gap: 6px }
   header img { width: clamp(80px,25vw,145px) }
   header button { font-size: 14px; padding: 0 12px; min-height: 38px }
-  #save span { display: none }
   #tools { padding: 6px 8px; gap: 2px }
   #paints { gap: 2px }
   #tools button { width: clamp(36px,11.6vw,48px) }
-  .actions { margin-left: 2px; padding-left: 4px; height: 32px }
 }
 @media (max-width:355px) { header button { font-size: 13px; padding: 0 7px } }
 @media (max-height:520px) {
