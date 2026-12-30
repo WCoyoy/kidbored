@@ -78,14 +78,50 @@ for (let row = 0; row < ROWS.length; row++) {
   }
 }
 
-/** Cheap stable hash so unmapped keys still land somewhere consistent. */
+/**
+ * Every other key, as [x, y] counted in keys and rows on the same grid: 1.5 is
+ * the gap between Q's row and A's. They go in the gaps between the letters,
+ * a half step apart, so their small flowers fit beside each other.
+ *
+ * A real keyboard is wider than the screen has room for, so the right-hand
+ * keys are pulled in. What has to survive is the order: left stays left of
+ * right, and up stays above down.
+ */
+const OTHER_KEYS = {
+  // The numpad, as the grid it is, on the right.
+  NumLock: [6.8, -0.42], NumpadDivide: [7.8, -0.42], NumpadMultiply: [8.8, -0.42], NumpadSubtract: [9.8, -0.42],
+  Numpad7: [6.8, 0.5], Numpad8: [7.8, 0.5], Numpad9: [8.8, 0.5], NumpadAdd: [9.8, 0.5],
+  Numpad4: [6.8, 1.5], Numpad5: [7.8, 1.5], Numpad6: [8.8, 1.5], NumpadEqual: [9.8, 1.5],
+  Numpad1: [6.8, 2.5], Numpad2: [7.8, 2.5], Numpad3: [8.8, 2.5], NumpadEnter: [9.8, 2.5],
+  Numpad0: [7.3, 3.35], NumpadDecimal: [9.3, 3.35],
+
+  // Up and Down in one column, a little left of Space's big star.
+  ArrowUp: [4.3, 2.5], ArrowLeft: [3.3, 3.35], ArrowDown: [4.3, 3.35], ArrowRight: [6.3, 3.35],
+
+  Insert: [5.3, 0.5], Home: [5.8, 0.5], PageUp: [6.3, 0.5],
+  Delete: [5.3, 1.5], End: [5.8, 1.5], PageDown: [6.3, 1.5],
+
+  Backquote: [0.55, 0.5], Tab: [0.55, 1.5], IntlBackslash: [0.8, 3],
+  Minus: [10.3, 0], Equal: [9.3, 0.5], Backspace: [10.3, 0.5],
+  BracketLeft: [8.3, 1.5], BracketRight: [9.3, 1.5], Backslash: [10.3, 1.5],
+  Semicolon: [10.1, 2], Quote: [9.3, 2.5], Enter: [10.3, 2.5], Slash: [10.3, 3.35],
+}
+for (let i = 0; i < 12; i++) OTHER_KEYS[`F${i + 1}`] = [0.8 + i / 2, -0.42]
+
+/** The same climb as the letters: four steps a row, five across. */
+const noteAt = (x, row) => Math.max(0, Math.min(17, Math.round((3 - row) * 4 + (x / KEYS_ACROSS) * 5)))
+
+/** Cheap stable hash so keys we have never heard of still land somewhere consistent. */
 function hash(s) {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i)
     h = Math.imul(h, 16777619)
   }
-  return (h >>> 0) / 4294967295
+  // Stir once more, or names that differ only at the end (F13, F14) land together.
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295
 }
 
 /**
@@ -108,11 +144,27 @@ export function resolveKey(e) {
     return { code: 'Space', char: ' ', x: 0.5, y: 0.908, row: 3, noteIndex: 0, isLetter: false, isSpace: true }
   }
 
-  // Other punctuation, brackets, Enter, arrows, F-keys: scattered but deterministic.
+  const char = e.key.length === 1 ? e.key.toUpperCase() : ''
+  const other = Object.hasOwn(OTHER_KEYS, e.code) && OTHER_KEYS[e.code]
+  if (other) {
+    const [x, row] = other
+    return {
+      code: e.code,
+      char,
+      x: x / KEYS_ACROSS,
+      y: ROW_TOP + (row / (ROWS.length - 1)) * (ROW_BOTTOM - ROW_TOP),
+      row: Math.max(0, Math.min(3, Math.round(row))),
+      noteIndex: noteAt(x, row),
+      isLetter: false,
+      isSpace: false,
+    }
+  }
+
+  // Media keys and the like: scattered but deterministic.
   const h = hash(e.code)
   return {
     code: e.code,
-    char: e.key.length === 1 ? e.key.toUpperCase() : '',
+    char,
     x: 0.08 + h * 0.84,
     y: 0.1 + hash(e.code + '!') * 0.8,
     row: Math.floor(h * 4),

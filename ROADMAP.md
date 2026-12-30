@@ -359,6 +359,19 @@ well want letters. It waited until the flowers existed so the label is true.
 browser refuses to lock the pointer. Otherwise the fading Esc hint is enough,
 since a locked mouse can never click anything. It needs a two-second hold.
 
+### Every key has a place (2026-12-29)
+
+Keys outside the letters and digits were placed by a hash of their name. The
+ten numpad names differ only at the end, and the hash put them all in a strip 4%
+of the screen wide, on almost one note. The left arrow was right of the right
+one.
+
+They now have fixed places in the gaps between the letter rows: the numpad is a
+grid on the right. The right-hand keys are pulled in to fit, so order survives
+but exact distance does not. Their flowers stay small, though leaves, buds and
+glow still build up, because at full size they would cover the letters. The
+hash is only for keys we have never heard of, and now mixes properly.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state
