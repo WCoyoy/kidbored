@@ -286,6 +286,40 @@ suite('flower letters — the picture', () => {
     assert.equal(changed(before, pixels(stage.picture()), 1), 0)
   })
 
+  test('the brush leaves the face under it readable, and its ring shows on the colours', () => {
+    const { mode, stage } = open()
+    const c = stage.ctx
+    const d = stage.dpr
+    const at = (x, y, r = 2) => {
+      const { data } = c.getImageData(Math.round((x - r) * d), Math.round((y - r) * d), Math.round(r * 2 * d), Math.round(r * 2 * d))
+      let min = 255
+      let max = 0
+      for (let i = 0; i < data.length; i += 4) {
+        min = Math.min(min, data[i])
+        max = Math.max(max, data[i])
+      }
+      return { min, max }
+    }
+    // Ink on yellow, like a smile, right under the middle of the brush.
+    c.fillStyle = '#ffda69'
+    c.fillRect(100, 100, 40, 40)
+    c.fillStyle = '#241e44'
+    c.fillRect(119, 119, 2, 2)
+    mode.drawBrush(c, { x: 120, y: 120, touch: false })
+    const { min, max } = at(120, 120, 3)
+    assert.gt(max - min, 80, 'the light washed the face out')
+
+    c.fillStyle = '#fff9ec'
+    c.fillRect(0, 0, stage.w, stage.h)
+    mode.drawBrush(c, { x: 200, y: 200, touch: false })
+    assert.lt(at(200 + mode.bouquet.brushRadius, 200, 6).min, 180, 'the ring cannot be seen on cream')
+
+    c.fillStyle = '#fff9ec'
+    c.fillRect(0, 0, stage.w, stage.h)
+    mode.drawBrush(c, { x: 200, y: 200, touch: true })
+    assert.gt(at(200 + mode.bouquet.brushRadius, 200, 6).min, 240, 'a finger got a ring')
+  })
+
   test('it says how far they got', () => {
     const { mode, bouquet } = open('L')
     mode.onKey(SPACE)

@@ -435,7 +435,7 @@ stage.start((dt, time) => {
   // the stage's own clear on the very next line.
   if (phase !== 'playing') return
   if (mode && mode.drawOver) mode.drawOver(stage.ctx, cursor)
-  drawCursor()
+  else drawCursor()
 }, () => (phase === 'playing'
   ? `${cursor.x} ${cursor.y} ${cursor.touch} ${(mode && mode.overLook) ?? ''}`
   : ''))

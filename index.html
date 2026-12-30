@@ -22,23 +22,23 @@
         <div class="settings">
         <div class="panel">
           <fieldset class="group">
-            <legend>Who's playing?</legend>
+            <legend>Choose an activity</legend>
             <div class="choices" id="age-choices">
               <button class="choice" data-age="toddler" aria-pressed="true">
                 <img src="./src/bear.svg" alt="">
-                <strong>Grow flowers</strong><span><i>Toddler · </i>1–3 yrs</span>
-              </button>
-              <button class="choice" data-age="preschool" aria-pressed="false">
-                <img src="./src/bunny.svg" alt="">
-                <strong>Find letters</strong><span><i>Preschool · </i>4–5 yrs</span>
+                <strong>Grow flowers</strong><span>1–3 yrs</span>
               </button>
               <button class="choice" data-age="letters" aria-pressed="false">
                 <img src="./src/letter.svg" alt="">
-                <strong>Flower letters</strong><span><i>Preschool · </i>3–5 yrs</span>
+                <strong>Flower letters</strong><span>3–5 yrs</span>
+              </button>
+              <button class="choice" data-age="preschool" aria-pressed="false">
+                <img src="./src/bunny.svg" alt="">
+                <strong>Find letters</strong><span>4–5 yrs</span>
               </button>
             </div>
             <div class="letter-row" id="letter-row" hidden>
-              <label for="letter">Which letter? Try their initial.</label>
+              <label for="letter">Letter to paint</label>
               <input id="letter" type="text" value="A" maxlength="1" placeholder="A" autocomplete="off"
                 autocapitalize="characters" spellcheck="false" aria-describedby="letter-note">
               <span class="custom-note warn" id="letter-note" role="status"></span>
@@ -97,7 +97,7 @@
       <h2 id="help-title">Keyboard &amp; exit tips</h2>
       <p>Each key grows its own flower. The warmest glow shows where they play most, and Space adds stars.</p>
       <p>In Find letters, look for the letter beside the bunny. There are no wrong keys.</p>
-      <p>In Flower letters, sweep the mouse or a finger over the letter and flowers open. Going back over them makes them glow. The letter's own key and Space grow flowers too.</p>
+      <p>In Flower letters, start with your child's initial. Sweep the mouse or a finger over it and flowers open. Going back over them makes them glow. The letter's own key and Space grow flowers too.</p>
       <p>To pause, hold <kbd>Esc</kbd>. If a pause button shows in the corner, holding that for two seconds works too. You can save the picture there.</p>
       <p class="fineprint" id="lock-note"></p>
       <form method="dialog"><button class="go">Got it</button></form>

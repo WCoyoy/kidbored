@@ -99,7 +99,6 @@ button, summary { cursor: pointer; }
   gap: 2px;
   padding: 10px 4px 12px;
 }
-#age-choices i { font-style: normal; }
 #age-choices img { width: 62px; height: 58px; object-fit: contain; margin-bottom: 3px; }
 .letter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 11px; font-size: 15px; font-weight: 650; }
 .letter-row[hidden] { display: none; }
@@ -357,10 +356,11 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
   .picture canvas { max-width: 87vw; max-height: 39vh; }
   .tray { flex: none; width: min(420px, 100%); margin-top: 0; }
 }
-/* Three across leaves no room for the age band's name, only its years. Fonts
-   outside macOS are wider, so this goes sooner than it seems to need to. */
+/* Fonts outside macOS are wider, so these shrink sooner than they seem to need to. */
+@media (max-width: 1300px) {
+  #age-choices strong { font-size: 17px; }
+}
 @media (max-width: 1200px) {
-  #age-choices i { display: none; }
   #age-choices strong { font-size: 15px; letter-spacing: -.02em; white-space: nowrap; }
 }
 @media (max-width: 1150px) {
@@ -411,10 +411,14 @@ kbd { padding: 2px 5px; border: 1px solid; border-radius: 5px; font: inherit; fo
   .leaving-actions { gap: 8px; }
   .hold { font-size: 13px; }
 }
+/* Two short lines each, rather than one that runs over the edges. */
+@media (max-width: 420px) {
+  #age-choices strong { font-size: 14px; line-height: 1.1; white-space: normal; word-spacing: 100vw; }
+  #age-choices img { height: 40px; }
+}
 @media (max-width: 360px) {
   .screen { padding-inline: 10px; }
   .setup .panel { padding-inline: 10px; }
   .choice span { font-size: 11px; }
-  #age-choices strong { font-size: 12px; }
   #timer-choices > button { font-size: 13px; }
 }
