@@ -248,7 +248,8 @@ suite('preschool mode — room for the prompt', () => {
     const spawn = spy()
     stage.spawn = spawn
     const codes = ['Digit1', 'Digit5', 'Digit0', 'KeyQ', 'KeyM', 'Comma',
-      'Backquote', 'Minus', 'Equal', 'Enter', 'Slash', 'ArrowUp', 'F1', 'F5', 'F12', 'Tab']
+      'Backquote', 'Minus', 'Equal', 'Enter', 'Slash', 'ArrowUp', 'F1', 'F5', 'F12', 'Tab',
+      'Numpad0', 'Numpad7', 'NumpadSubtract']
     for (const code of codes) {
       spawn.calls.length = 0
       mode.onKey(key(code))
