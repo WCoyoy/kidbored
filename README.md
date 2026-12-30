@@ -25,7 +25,7 @@ Then open <http://localhost:8000>. (It must be served over http, not opened as a
 ./tests/run.sh          # headless, exits non-zero on failure
 ```
 
-195 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
+About 390 tests, no Node and no dependencies. `tests/run.sh` runs two passes:
 
 1. `tests/check-static.py` — a sub-second pass with no browser, verifying that
    every import resolves to a real export, that relative specifiers keep their
@@ -96,14 +96,18 @@ cancel it, so they can't pass just because the hold never started.
 | `src/music/organ.js` | A drawbar organ bed. Seven ranks, drawn out by press density; continuous oscillators that glide between chords and never retrigger, so a hundred presses a second move seven gain values instead of spawning a hundred voices. |
 | `src/audio/param.js` | `cancelFrom`: stops an AudioParam's automation while keeping where it got to. `cancelScheduledValues` removes the whole ramp, elapsed part included, which live is invisible but offline erases a fade retroactively. |
 | `src/audio/backing.js` | The band: lookahead-scheduled pad, bass, arpeggio and shaker. `standalone` decides who owns the harmony — its own C–Am–F–G loop with the pad, or a chord handed in by a song with the pad left off. Each instrument fades in on a continuous intensity rather than unlocking at a press count. |
-| `src/render/stage.js` | Two canvases: `keep` (the picture, drawn by the garden) and the frame buffer. 1400 pooled particles. |
+| `src/render/stage.js` | Two canvases: `keep` (the picture, drawn by a garden or a bouquet) and the frame buffer. 1400 pooled particles. |
 | `src/garden/garden.js` | What the child has made, as plants rather than paint: one per key with a count, so it can grow, relight and redraw at any size. A single repeat repaints one column; the glow follows within 160 ms. |
 | `src/garden/glow.js` | The heat map behind the flowers. Violet, pink, then amber where play concentrates, measured against the session's own spread. |
 | `src/garden/space.js` | Where each press of Space lands: a big star, pairs working outward, then glints. |
+| `src/garden/bouquet.js` | One big letter grown from flowers, for Flower letters. Counts each time the brush enters a flower, one brush per finger. |
+| `src/garden/alphabet.js`, `bow.js` | The letters as strokes, and the ribbon, stems and guide around them. |
+| `src/garden/fireflies.js` | One firefly for every forty presses, near where they were made. Shared by both pictures. |
 | `src/garden/setup.js` | The scene behind the parent's controls, on its own canvas so the last picture never shows through. |
 | `src/garden/draw.js`, `sky.js` | How each thing looks. No state, so the same garden always draws the same picture. |
 | `src/modes/toddler.js` | Ages 1–3. Pure accretion, celebration every 40 presses. No goals. |
 | `src/modes/preschool.js` | Ages 4–5. Same accretion plus a "find the letter X" target. **No failure state** — a wrong key still paints and still sounds good. |
+| `src/modes/letters.js` | Flower letters: brush over an initial and flowers open. Going back makes them glow. Other keys still play and leave a sparkle. |
 | `src/shell/lock.js` | Fullscreen + keyboard lock + pointer lock, all feature-detected. |
 | `src/music/pitch.js` | Resolves a key's scale degree into the chord currently sounding. Key → degree never changes, so left stays low and right stays high; only degree → pitch moves. |
 | `src/music/press-playhead.js` | **Default.** Any key plays the next melody note, so the child plays the tune and cannot play it wrong. Rate limited to ~5 notes/sec, without which a mashing toddler tears through 200 notes in 20 seconds of blur. Keys landing together thicken that note into a chord instead of advancing — a poke is a note, a palm slap is a chord. |

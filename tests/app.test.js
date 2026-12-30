@@ -1,4 +1,5 @@
 import { suite, test, assert, delay } from './harness.js'
+import { swatches } from '../src/modes/letters.js'
 
 /**
  * Loads the real index.html in an iframe and plays it.
@@ -590,7 +591,9 @@ suite('the app itself — the parent setup screen', () => {
     .getImageData(Math.floor(canvas.width / 2), 2, 1, 1).data[3]
 
   test('it leads with the activity, and each one starts what it says', async () => {
-    for (const [age, name, prompt] of [['toddler', 'Grow flowers', false], ['preschool', 'Find letters', true]]) {
+    for (const [age, name, prompt] of [
+      ['toddler', 'Grow flowers', false], ['preschool', 'Find letters', true], ['letters', 'Flower letters', false],
+    ]) {
       const app = await openApp()
       try {
         const choice = app.$(`#age-choices [data-age="${age}"]`)
@@ -740,6 +743,138 @@ suite('the app itself — the pause button', () => {
       } finally {
         app.close()
       }
+    }
+  })
+})
+
+suite('the app itself — flower letters', () => {
+  const type = (app, value) => {
+    const input = app.$('#letter')
+    input.value = value
+    input.dispatchEvent(new app.win.Event('input'))
+  }
+
+  test('the letter box only shows for this activity, and keeps the last good letter', async () => {
+    const app = await openApp()
+    try {
+      assert.ok(app.$('#letter-row').hidden)
+      app.$('#age-choices [data-age="letters"]').click()
+      assert.notOk(app.$('#letter-row').hidden)
+      type(app, 'm')
+      assert.equal(app.$('#letter').value, 'M')
+      type(app, '7')
+      assert.gt(app.$('#letter-note').textContent.length, 0, 'nothing said why')
+      app.$('#letter').dispatchEvent(new app.win.Event('blur'))
+      assert.equal(app.$('#letter').value, 'M', 'the box and the game disagree')
+      assert.equal(app.$('#letter-note').textContent, '')
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      assert.equal(app.win.kidbored.mode.bouquet.letter, 'M')
+      assert.deepEqual(app.errors, [])
+    } finally {
+      app.close()
+    }
+  })
+
+  test('it all fits with the letter box open', async () => {
+    const app = await openApp()
+    try {
+      app.$('#age-choices [data-age="letters"]').click()
+      for (const [w, h] of [[1440, 900], [1280, 665], [1024, 768], [390, 844]]) {
+        app.frame.style.width = `${w}px`
+        app.frame.style.height = `${h}px`
+        await delay(80)
+        const { scrollHeight, clientHeight } = app.$('#start')
+        assert.lte(scrollHeight, clientHeight + 1, `${w}x${h} scrolls`)
+      }
+    } finally {
+      app.close()
+    }
+  })
+
+  test('a locked mouse, which only says how far it moved, can paint and pick a colour', async () => {
+    const app = await openApp()
+    try {
+      grantPointerLock(app)
+      app.$('#age-choices [data-age="letters"]').click()
+      app.$('#go').click()
+      await delay(420)
+      const { mode } = app.win.kidbored
+      const { stage } = mode.ctx
+      assert.ok(app.doc.pointerLockElement, 'the pointer is not locked, so this proves nothing')
+      const at = { x: stage.w / 2, y: stage.h / 2 }
+      const send = (kind, x, y) => {
+        app.win.dispatchEvent(new app.win.PointerEvent(kind, {
+          movementX: x - at.x, movementY: y - at.y, clientX: 0, clientY: 0,
+          pointerId: 1, pointerType: 'mouse', bubbles: true, cancelable: true,
+        }))
+        Object.assign(at, { x, y })
+      }
+      mode.bouquet.shape.sites.forEach((_, i) => {
+        const p = mode.bouquet.at(i)
+        send('pointermove', Math.round(p.x), Math.round(p.y))
+      })
+      assert.ok(mode.bouquet.complete, `only ${mode.bouquet.open} flowers opened`)
+      await delay(120)
+      assert.gt(app.win.kidbored.music.progress, 0, 'the tune did not move with the brush')
+
+      const box = swatches(stage.w, stage.h)[2]
+      send('pointermove', Math.round(box.x), Math.round(box.y))
+      assert.equal(mode.bouquet.paintIndex, 0, 'passing over a colour picked it')
+      send('pointerdown', at.x, at.y)
+      assert.equal(mode.bouquet.paintIndex, 2)
+      assert.deepEqual(app.errors, [])
+    } finally {
+      app.close()
+    }
+  })
+
+  test('two fingers paint separately, and the tune is theirs to move', async () => {
+    const app = await openApp()
+    try {
+      app.$('#age-choices [data-age="letters"]').click()
+      app.$('#go').click()
+      await delay(420)
+      const { mode, music } = app.win.kidbored
+      assert.equal(music.mode, 'press', 'the tune runs by itself instead of following the brush')
+      const { stage } = mode.ctx
+      const y = mode.bouquet.at(5).y
+      for (let i = 0; i < 8; i++) {
+        app.win.dispatchEvent(new app.win.PointerEvent('pointermove', {
+          clientX: i % 2 ? 2 : stage.w - 2, clientY: y + i, pointerId: 10 + (i % 2), pointerType: 'touch', bubbles: true,
+        }))
+      }
+      assert.equal(mode.bouquet.open, 0, 'a line was drawn from one finger to the other')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('pausing shows the letter, and Start over grows the same one', async () => {
+    const app = await openApp()
+    try {
+      app.$('#age-choices [data-age="letters"]').click()
+      type(app, 'S')
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      assert.equal(app.win.kidbored.mode.bouquet.open, 0)
+      app.key('KeyS', 's')
+      assert.equal(app.win.kidbored.mode.bouquet.open, 1, 'its own key did not grow it')
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      await delay(120)
+      assert.equal(app.win.kidbored.phase, 'paused')
+      assert.ok(app.$('#picture canvas'))
+      const restart = app.$('[data-action="restart"]')
+      restart.dispatchEvent(new app.win.PointerEvent('pointerdown', { bubbles: true }))
+      await delay(2600)
+      const { mode, phase } = app.win.kidbored
+      assert.equal(phase, 'playing')
+      assert.equal(mode.bouquet.letter, 'S')
+      assert.equal(mode.bouquet.open, 0)
+    } finally {
+      app.close()
     }
   })
 })

@@ -372,6 +372,31 @@ but exact distance does not. Their flowers stay small, though leaves, buds and
 glow still build up, because at full size they would cover the letters. The
 hash is only for keys we have never heard of, and now mixes properly.
 
+### Flower letters, one initial at a time (2026-12-29)
+
+From `design/notes/008`. A parent picks a letter, and the child brushes over its
+outline to open flowers along it. What was settled:
+
+- **It is not tracing.** One sideways sweep fills most of an A. The reach is
+  generous on purpose, so we do not claim it teaches stroke order.
+- **Filling it is not the end.** A gold star lands on the ribbon, then going
+  back over flowers makes them glow, with the garden's own heat map.
+- **A flower counts when the brush enters it**, not while it stays there.
+- **Every key does something.** The letter's own key and Space grow it. Any
+  other key plays its note and leaves a small sparkle.
+- **Fireflies get slower to earn here**, by the dozen. A brush crosses flowers
+  far faster than a hand presses keys, and nonstop scribbling filled the sky.
+- **No undo.** Nothing can go wrong in this picture.
+- **The colours are drawn on the canvas.** A locked mouse has no pointer to
+  click with, only the app's own cursor, which a page element would cover.
+
+The letter may be a child's initial. It is held in memory only: not stored, not
+in the file name. Whole names wait until accents, hyphens, spaces and length
+have been worked out.
+
+Not known: whether a child goes back to a flower once the star appears, and
+whether they can still point to their letter afterwards.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state
