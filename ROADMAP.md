@@ -397,6 +397,29 @@ have been worked out.
 Not known: whether a child goes back to a flower once the star appears, and
 whether they can still point to their letter afterwards.
 
+### Drawing only when something changes (2026-12-30)
+
+Reported as the computer heating up on a 4K monitor. The stage redrew the whole
+screen 60 times a second even on the start and pause screens. Now a frame is
+drawn only if the picture, a live effect, the cursor or the colour changed, and
+the cursor glow no longer pulses, because that alone kept it drawing.
+
+The canvas also stops at 3840 x 2160. macOS drew this one at 5120 x 2880 only to
+shrink it again, and at the limit the difference could not be seen.
+
+Medians of three alternating rounds at 2560 x 1440, 2x, on an M3 Max. Graphics
+is milliseconds of work per second, for that browser alone:
+
+| | CPU before | CPU after | Graphics before | Graphics after |
+| --- | ---: | ---: | ---: | ---: |
+| Start screen | 20% | 6% | 163 | 0 |
+| Playing, untouched | 20% | 7% | 123 | 5 |
+| 3 keys a second | 21% | 19% | 142 | 89 |
+| Mashing, with the mouse | 32% | 31% | 167 | 74 |
+| Paused | 21% | 9% | 113 | 7 |
+
+Temperature itself was not measured. Busy play still draws every frame.
+
 ## Open questions
 
 - Multiple-choice mode: what does a wrong answer do, given the no-failure-state

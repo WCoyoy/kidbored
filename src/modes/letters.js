@@ -107,6 +107,10 @@ export class LettersMode {
 
   update() {}
 
+  get overLook() {
+    return this.bouquet.paintIndex
+  }
+
   /**
    * The colours and the brush, over the picture but never in it. On the canvas
    * rather than in the page, because a locked mouse has no real pointer to

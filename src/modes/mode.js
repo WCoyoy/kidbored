@@ -11,6 +11,7 @@
  *   update(dt, time)
  *   progress     getter, 0..1 toward the next celebration
  *   drawOver(ctx, cursor)    optional: on top of the frame, never in the picture
+ *   overLook     getter, with drawOver: changes whenever it would draw differently
  *   summary()    string, shown on the end screen
  */
 

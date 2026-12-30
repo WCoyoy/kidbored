@@ -24,6 +24,8 @@ const ALL = Symbol('all')
 export class Garden {
   /** Goes up whenever the picture changes, so two moments can be compared. */
   revision = 0
+  /** Goes up whenever the canvas is drawn on, which light alone can cause. */
+  paints = 0
   w = 0
   h = 0
   plants = new Map()
@@ -136,6 +138,7 @@ export class Garden {
     this.mark(mark)
     // Straight onto the picture too. The next full frame tucks it under the petals.
     this.drawMark(this.c, mark, this.marks.length - 1)
+    this.paints++
   }
 
   mark(mark) {
@@ -218,6 +221,7 @@ export class Garden {
   }
 
   paint(plants) {
+    this.paints++
     const { c, w, h, unit } = this
     c.drawImage(this.sky, 0, 0, w, h)
     if (this.glow.total) c.drawImage(this.glow.canvas, 0, 0, w, h)

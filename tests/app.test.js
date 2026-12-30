@@ -856,6 +856,36 @@ suite('the app itself — flower letters', () => {
     }
   })
 
+  test('nothing is drawn while nothing happens, and the smallest move is', async () => {
+    const app = await openApp()
+    try {
+      app.$('#age-choices [data-age="letters"]').click()
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      const { stage } = app.win.kidbored.mode.ctx
+      const draw = stage.draw.bind(stage)
+      let drawn = 0
+      stage.draw = () => { drawn++; draw() }
+      const during = async (act) => { drawn = 0; act(); await delay(150); return drawn }
+      const send = (kind, x, y) => app.win.dispatchEvent(new app.win.PointerEvent(kind, {
+        clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', bubbles: true, cancelable: true,
+      }))
+      const paint = swatches(stage.w, stage.h)[3]
+      send('pointermove', paint.x, paint.y)
+      await delay(150)
+
+      assert.equal(await during(() => {}), 0, 'an untouched game keeps redrawing')
+      assert.gt(await during(() => send('pointermove', paint.x + 1, paint.y)), 0, 'the cursor stuck')
+      assert.gt(await during(() => send('pointerdown', paint.x + 1, paint.y)), 0, 'the chosen colour never showed')
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      await delay(150)
+      assert.equal(await during(() => {}), 0, 'the pause screen keeps redrawing')
+    } finally {
+      app.close()
+    }
+  })
+
   test('pausing shows the letter, and Start over grows the same one', async () => {
     const app = await openApp()
     try {
