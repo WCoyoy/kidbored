@@ -5,6 +5,8 @@ import { PAINTS } from '../garden/bouquet.js'
 const NOTE_GAP = 0.09
 /** Visits per lap of the groove, once the letter is full. */
 const LAP = 40
+/** How far the light in the middle of the brush spreads, in CSS pixels. */
+const LIGHT = 19
 
 /**
  * Flower letters: brush over one big letter and flowers open under the brush.
@@ -107,6 +109,10 @@ export class LettersMode {
 
   update() {}
 
+  get overLook() {
+    return this.bouquet.paintIndex
+  }
+
   /**
    * The colours and the brush, over the picture but never in it. On the canvas
    * rather than in the page, because a locked mouse has no real pointer to
@@ -126,15 +132,31 @@ export class LettersMode {
     c.stroke()
     spots.forEach((s, i) => swatch(c, s, PAINTS[i].colors, i, i === this.bouquet.paintIndex))
 
-    if (!cursor.touch) {
-      c.beginPath()
-      c.arc(cursor.x, cursor.y, this.bouquet.brushRadius, 0, Math.PI * 2)
-      c.setLineDash([5, 6])
-      c.lineWidth = 2.5
-      c.strokeStyle = '#fff6dcd0'
+    this.drawBrush(c, cursor)
+    c.restore()
+  }
+
+  /** Faint enough to see a flower's face through, and a ring to show its reach. */
+  drawBrush(c, { x, y, touch }) {
+    const light = c.createRadialGradient(x, y, 0, x, y, LIGHT)
+    light.addColorStop(0, '#fff0d08c')
+    light.addColorStop(1, '#fff0d000')
+    c.fillStyle = light
+    c.beginPath()
+    c.arc(x, y, LIGHT, 0, Math.PI * 2)
+    c.fill()
+    // A finger covers the ring, and says where it is by itself.
+    if (touch) return
+
+    c.beginPath()
+    c.arc(x, y, this.bouquet.brushRadius, 0, Math.PI * 2)
+    c.setLineDash([6, 7])
+    // Dark under cream, or the ring disappears over the colours.
+    for (const [width, color] of [[4.5, '#241c43b0'], [2.5, '#fff6dc']]) {
+      c.lineWidth = width
+      c.strokeStyle = color
       c.stroke()
     }
-    c.restore()
   }
 
   summary() {

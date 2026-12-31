@@ -785,12 +785,24 @@ suite('the app itself — flower letters', () => {
       // and the page scrolled, and on the Mac it was built on nothing showed.
       for (const font of ['', 'Verdana, "DejaVu Sans"']) {
         app.doc.documentElement.style.fontFamily = font
-        for (const [w, h] of [[1440, 900], [1280, 665], [1160, 800], [1024, 768], [390, 844]]) {
+        for (const [w, h] of [[1440, 900], [1280, 665], [1201, 800], [1160, 800], [1024, 768], [390, 844], [320, 900]]) {
           app.frame.style.width = `${w}px`
           app.frame.style.height = `${h}px`
           await delay(80)
           const { scrollHeight, clientHeight } = app.$('#start')
-          assert.lte(scrollHeight, clientHeight + 1, `${w}x${h} scrolls in ${font || 'our font'}`)
+          const where = `${w}x${h} in ${font || 'our font'}`
+          assert.lte(scrollHeight, clientHeight + 1, `${where} scrolls`)
+          const buttons = [...app.doc.querySelectorAll('#age-choices .choice')]
+          const titles = buttons.map((b) => {
+            const range = app.doc.createRange()
+            range.selectNodeContents(b.querySelector('strong'))
+            const box = range.getBoundingClientRect()
+            const edge = b.getBoundingClientRect()
+            assert.gte(box.left, edge.left + 2, `${where}: a title runs over its button`)
+            assert.lte(box.right, edge.right - 2, `${where}: a title runs over its button`)
+            return Math.round(box.height)
+          })
+          assert.equal(new Set(titles).size, 1, `${where}: one title wrapped and the others did not`)
         }
       }
     } finally {
@@ -851,6 +863,36 @@ suite('the app itself — flower letters', () => {
         }))
       }
       assert.equal(mode.bouquet.open, 0, 'a line was drawn from one finger to the other')
+    } finally {
+      app.close()
+    }
+  })
+
+  test('nothing is drawn while nothing happens, and the smallest move is', async () => {
+    const app = await openApp()
+    try {
+      app.$('#age-choices [data-age="letters"]').click()
+      app.$('#music-choices [data-music="off"]').click()
+      app.$('#go').click()
+      await delay(420)
+      const { stage } = app.win.kidbored.mode.ctx
+      const draw = stage.draw.bind(stage)
+      let drawn = 0
+      stage.draw = () => { drawn++; draw() }
+      const during = async (act) => { drawn = 0; act(); await delay(150); return drawn }
+      const send = (kind, x, y) => app.win.dispatchEvent(new app.win.PointerEvent(kind, {
+        clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', bubbles: true, cancelable: true,
+      }))
+      const paint = swatches(stage.w, stage.h)[3]
+      send('pointermove', paint.x, paint.y)
+      await delay(150)
+
+      assert.equal(await during(() => {}), 0, 'an untouched game keeps redrawing')
+      assert.gt(await during(() => send('pointermove', paint.x + 1, paint.y)), 0, 'the cursor stuck')
+      assert.gt(await during(() => send('pointerdown', paint.x + 1, paint.y)), 0, 'the chosen colour never showed')
+      app.doc.dispatchEvent(new app.win.Event('fullscreenchange'))
+      await delay(150)
+      assert.equal(await during(() => {}), 0, 'the pause screen keeps redrawing')
     } finally {
       app.close()
     }

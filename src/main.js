@@ -430,17 +430,20 @@ stage.start((dt, time) => {
     }
   }
   if (remaining <= 0) finish()
-}, (_dt, time) => {
+}, () => {
   // On top of the finished frame. Anything drawn during update() is erased by
   // the stage's own clear on the very next line.
   if (phase !== 'playing') return
   if (mode && mode.drawOver) mode.drawOver(stage.ctx, cursor)
-  drawCursor(time)
-})
+  else drawCursor()
+}, () => (phase === 'playing'
+  ? `${cursor.x} ${cursor.y} ${cursor.touch} ${(mode && mode.overLook) ?? ''}`
+  : ''))
 
-function drawCursor(time) {
+function drawCursor() {
   const ctx = stage.ctx
-  const r = 14 + Math.sin(time * 4) * 2
+  // It used to pulse, which meant redrawing the whole screen for a still mouse.
+  const r = 15
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   const g = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, r * 2)

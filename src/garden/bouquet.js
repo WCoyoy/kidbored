@@ -46,6 +46,8 @@ const GLOW_INTERVAL = 160
  */
 export class Bouquet {
   revision = 0
+  /** Goes up whenever the canvas is drawn on, which light alone can cause. */
+  paints = 0
   w = 0
   h = 0
   letter = 'A'
@@ -300,6 +302,7 @@ export class Bouquet {
   }
 
   paint(now, withGuide = true) {
+    this.paints++
     const { c, w, h, unit } = this
     c.drawImage(this.sky, 0, 0, w, h)
     if (this.glow.total) c.drawImage(this.glow.canvas, 0, 0, w, h)
