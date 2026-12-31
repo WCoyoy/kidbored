@@ -177,13 +177,15 @@ button once the page is open.
 
 ## Deploying
 
-It's static files. Upload the folder; there is nothing to build.
+Every release to `main` is published to <https://wcoyoy.github.io/kidbored/> by
+the `publish` job in `.github/workflows/ci.yml`, once the tests pass. Only
+`index.html` and `src/` go up. To undo a bad release, revert it on `main`.
 
-- **Cloudflare Pages / Netlify** — drop the folder in, free, instant HTTPS.
-- **AWS** — S3 bucket + CloudFront + an ACM cert in `us-east-1`. Works fine,
-  just more setup for the same result.
-- **Railway** — don't. You'd be paying for an always-on container to serve
-  static files a CDN gives you for free.
+It is only static files, so any other host works the same way:
+
+- **Cloudflare** if it is ever sold or gets very popular. GitHub Pages is not
+  for running a business, and has a soft limit of 100 GB a month.
+- **AWS** (S3 + CloudFront) works too, with more setup for the same result.
 
 Keeping it fully static with no accounts, no analytics IDs and no ad targeting
 means there is no personal information to collect, which keeps COPPA out of
