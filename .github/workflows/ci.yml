@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cut a release off halfway through publishing.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   tests:
@@ -46,3 +47,37 @@ jobs:
         env:
           CHROME_FLAGS: --no-sandbox --disable-dev-shm-usage
         run: ./tests/run.sh
+
+  # Only a release reaches families, and only once its tests have passed.
+  publish:
+    name: Publish to GitHub Pages
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      # Just the app: no tests, design notes or experiments.
+      - name: Gather the app
+        run: |
+          mkdir site
+          cp -R index.html src site/
+
+      - name: Upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v5
